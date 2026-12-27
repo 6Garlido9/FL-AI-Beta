@@ -2,9 +2,9 @@
 
 A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Download Beat Buddy 1.1.2 for Windows x64](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2.zip)
+[Windows x64 setup](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-Windows-Setup.exe) · [Mac beta installer](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-macOS-beta.pkg) · [Installer checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/SHA256SUMS-Installers-v1.1.2.txt)
 
-[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-macOS-beta.zip)
+Download only the installer for your system. Close your DAW before installing. After setup, you can delete the EXE or PKG. Keep your own projects, samples and any files you saved inside an older download folder. Both installers are unsigned, so your system may warn you or block them. [Manual ZIP downloads](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.1.2) are still available.
 
 ## AI usage controls
 
@@ -26,20 +26,25 @@ A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](h
 >
 > Start with an empty session or a copy of your project. Save your work before closing the studio.
 
-Requires macOS 13 or later and [Node.js 22 or newer](https://nodejs.org/). Download the official macOS installer for your Mac and extract the entire **macOS beta ZIP** linked above. The plug-in looks for Node at `/usr/local/bin/node` or `/opt/homebrew/bin/node`.
+Requires macOS 13 or later and [Node.js 22 or newer](https://nodejs.org/). Install Node using its official macOS installer. The plug-in looks for Node at `/usr/local/bin/node` or `/opt/homebrew/bin/node`.
 
-- **Standalone** — double-click `Start Beat Buddy.command` and leave Terminal open. If needed, open Terminal in the extracted folder and run `node Studio/server.mjs`. Open the local link printed there if your browser doesn't open automatically. Press Control+C to stop.
-- **FL Studio** — quit FL Studio. In Finder press Command+Shift+G, enter `~/Library/Audio/Plug-Ins/VST3/` and copy the entire `BeatBuddy.vst3` bundle there. Create the VST3 folder if needed. Reopen FL Studio, choose **Options → Manage plugins → Find installed plugins**, and add **Beat Buddy** as an instrument.
+1. Open the Beat Buddy Mac beta PKG. It installs for your account in `~/Library/Audio/Plug-Ins/VST3/BeatBuddy.vst3` and adds `~/Applications/Beat Buddy.command`.
+2. In FL Studio choose **Options → Manage plugins → Find installed plugins**. For standalone use, open the command in your home Applications folder and keep Terminal open. Press Control+C to stop.
+3. To uninstall, quit your DAW and Studio and move the two installed items above to the Trash.
+4. If the PKG is blocked, extract the Mac beta ZIP. Copy the entire VST3 bundle to the folder above or run `node Studio/server.mjs` in the extracted folder for standalone use. Keep the ZIP's extracted Studio files if you use that standalone option.
+
 - **Compatibility** — the Mac package includes a universal VST3 and a browser-based studio. Use **Export MIDI** for file transfer. There is no Audio Unit build. The VST3 is ad hoc signed and has not been notarized by Apple. If macOS blocks it, use the standalone command in Terminal.
 
 To rebuild from source on a Mac with Xcode command line tools, run `bash mac/build.sh "$HOME/Downloads"`. The main repository's prebuilt bundle is for Windows. Mac users should use the dedicated release asset above.
 
 ## Windows setup
 
-1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default location. Extract the entire ZIP.
-2. **Standalone** — double-click `start.cmd`. Keep the command window open during your session. Press Ctrl+C there to stop the local server.
-3. **FL Studio** — close FL Studio, then run `Install-FLAI.cmd` as administrator. The editor needs Microsoft Edge WebView2 Runtime and Node at `C:\Program Files\nodejs\node.exe`. Scan in **Options → Manage plugins → Find installed plugins**. Add **Beat Buddy** as an instrument from the Channel Rack. No separate server launch is needed.
+1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default Program Files folder. The editor also needs Microsoft Edge WebView2 Runtime.
+2. Run **Beat-Buddy-v1.1.2-Windows-Setup.exe**. Approve installation into the shared VST3 folder. The installed instrument and standalone shortcut share one copy of Studio inside `C:\Program Files\Common Files\VST3\BeatBuddy.vst3`.
+3. In FL Studio choose **Options → Manage plugins → Find installed plugins** and add **Beat Buddy** from the Channel Rack. For standalone use, open **Beat Buddy** in the Start menu and leave the console open. Press Ctrl+C to stop.
 4. Choose **Jungle** and press **Make a beat**. Press **Preview** to listen. If **Play with host** is on, set FL Studio to 165 BPM for this example.
+
+To uninstall, close Studio and your DAW, then remove Beat Buddy in **Settings → Apps → Installed apps**. If you prefer the original ZIP, extract it and run `Install-FLAI.cmd` as administrator for the plugin. The ZIP's `start.cmd` requires the extracted files.
 
 ## Bring your own drums
 
@@ -72,6 +77,8 @@ Use a 0.5–24 second WAV under 24 MiB. Loops are stored as mono 32 kHz PCM16. P
 Online features are optional. Open **AI settings**, choose a provider, enter its key if required and select a text model. OpenRouter generation needs Structured Outputs support. Test Connection checks basic chat only. Requests may incur provider charges. Use only a trusted custom endpoint. Your selected provider receives your prompt and relevant settings. Chat includes up to two previous exchanges and the new message within 4,000 characters. Credentials, chat and lyric drafts are excluded from project saves. Copy or save lyrics before closing the session.
 
 ## Development
+
+To package Windows, build the VST3 first, then run `installer/build.ps1 -Compiler <path-to-ISCC.exe> -Checker <path-to-BeatBuddyCheck.exe> -Destination <existing-output-folder>` with Inno Setup 6.7.4. The script tests installation in a temporary directory, including launching Studio and uninstalling. The Mac build produces both the ZIP and the per-user PKG.
 
 Run `npm test` with Node.js 22 or newer. No npm dependencies are required. The standalone app lives in `public/` with `server.mjs`, `budget.mjs` and `ai-client.mjs`. See [the native build guide](native-plugin/instrument/README.md) to rebuild the included Windows bundle and refresh its embedded Studio files.
 
