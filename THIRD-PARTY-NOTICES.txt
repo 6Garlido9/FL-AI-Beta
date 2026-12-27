@@ -1,6 +1,8 @@
 Third-party component notice
 
-The native VST3 plug-in uses Steinberg VST 3 SDK and VSTGUI under the MIT License. The license text is included below.
+Beat Buddy v1.0.0 uses Steinberg VST3 pluginterfaces and the Microsoft WebView2 loader. The VST3, WebView2 and LLVM license texts are in BeatBuddy.vst3/Contents/Resources. Node.js and the Edge WebView2 Runtime are installed separately.
+
+Steinberg interface license
 
 MIT License
 

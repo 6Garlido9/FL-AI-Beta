@@ -1,0 +1,14 @@
+{
+  "name": "beat-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FL Studio producer companion with beatmaking, BPM advice, music lessons, lyric drafts, sound design, and producer chat",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

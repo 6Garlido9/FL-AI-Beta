@@ -1,14 +1,24 @@
 @echo off
 setlocal
-set "SOURCE=%~dp0FLAIAssistant.vst3"
-set "TARGET=%ProgramFiles%\Common Files\VST3\FLAIAssistant.vst3"
+set "SOURCE=%~dp0BeatBuddy.vst3"
+set "TARGET=%ProgramFiles%\Common Files\VST3\BeatBuddy.vst3"
 
-if not exist "%SOURCE%\Contents\x86_64-win\FLAIAssistant.vst3" (
-    echo FLAIAssistant.vst3 was not found beside this installer.
-    echo Extract the full FL-AI package before running the installer.
+if not exist "%SOURCE%\Contents\x86_64-win\BeatBuddy.vst3" (
+    echo BeatBuddy.vst3 was not found beside this installer.
+    echo Extract the full Beat Buddy package before running the installer.
     pause
     exit /b 1
 )
+
+if not exist "%SOURCE%\Contents\x86_64-win\BeatBuddyEditor.exe" goto incomplete
+if not exist "%SOURCE%\Contents\x86_64-win\WebView2Loader.dll" goto incomplete
+if not exist "%SOURCE%\Contents\Resources\Studio\public\host.mjs" goto incomplete
+if not exist "%SOURCE%\Contents\Resources\Studio\public\pack-ui.mjs" goto incomplete
+if not exist "%SOURCE%\Contents\Resources\Studio\public\kits.mjs" goto incomplete
+if not exist "%SOURCE%\Contents\Resources\Studio\public\sleeve.css" goto incomplete
+if not exist "%ProgramFiles%\nodejs\node.exe" goto neednode
+"%ProgramFiles%\nodejs\node.exe" -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
+if errorlevel 1 goto neednode
 
 if not exist "%ProgramFiles%\Common Files\VST3" mkdir "%ProgramFiles%\Common Files\VST3"
 if errorlevel 1 (
@@ -24,6 +34,18 @@ if errorlevel 8 (
     exit /b 1
 )
 
-echo FL//AI VST3 installed.
+echo Beat Buddy v1.0.0 instrument installed.
 echo Restart FL Studio, then scan installed plug-ins in the Plugin Manager.
+echo Add Beat Buddy from the Channel Rack. No start.cmd required.
 pause
+exit /b 0
+
+:incomplete
+echo Missing instrument resources. Extract the entire release ZIP first.
+pause
+exit /b 1
+
+:neednode
+echo Install 64-bit Node.js 22 or newer in Program Files\nodejs and retry.
+pause
+exit /b 1

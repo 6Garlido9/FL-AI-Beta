@@ -1,3 +1,4 @@
+import { connection, complete, listModels, testConnection } from './ai-client.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -8,7 +9,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const publicRoot = join(root, 'public');
 // Keep a stable local port so the in-DAW plug-in can open the companion console.
 // Explicit PORT=0 lets tests use a free port alongside a running companion.
-const port = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 47173;
+const port = process.argv.includes('--instrument') || process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 47173;
 const maxRequestBytes = 128 * 1024;
 const allowedRoles = new Set(['melody', 'chords', 'bass', 'drums', 'arp', 'pad']);
 const stockPlugins = [
@@ -222,18 +223,6 @@ function readJsonBody(request) {
   });
 }
 
-function outputText(response) {
-  const parts = [];
-  for (const item of response?.output ?? []) {
-    if (item?.type !== 'message') continue;
-    for (const block of item.content ?? []) {
-      if (block?.type === 'output_text' && typeof block.text === 'string') parts.push(block.text);
-      if (block?.type === 'refusal') throw new Error(block.refusal || 'The model declined this request.');
-    }
-  }
-  return parts.join('\n').trim();
-}
-
 function normaliseArrangement(value, settings) {
   if (!value || typeof value !== 'object' || !Array.isArray(value.tracks)) {
     throw new Error('The model returned an incomplete arrangement. Please try again.');
@@ -294,37 +283,9 @@ function normaliseArrangement(value, settings) {
   };
 }
 
-async function callOpenAI(apiKey, payload) {
-  let upstream;
-  try {
-    upstream = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000)
-    });
-  } catch (error) {
-    if (error?.name === 'TimeoutError') throw new Error('The AI request timed out. Try again with a shorter prompt.');
-    throw new Error('Could not reach the OpenAI API. Check your internet connection.');
-  }
-
-  const result = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) {
-    const message = result?.error?.message || `OpenAI returned HTTP ${upstream.status}.`;
-    throw new Error(String(message).slice(0, 500));
-  }
-  if (result.status && result.status !== 'completed') {
-    throw new Error('The AI response did not finish. Try a shorter prompt or fewer tracks.');
-  }
-  return result;
-}
-
 async function generate(body) {
-  const apiKey = String(body.apiKey ?? '').trim();
-  const model = String(body.model ?? '').trim();
+  const client = connection(body);
+  const { model } = client;
   const prompt = String(body.prompt ?? '').trim();
   const settings = {
     bpm: Math.round(Number(body.bpm)),
@@ -335,8 +296,6 @@ async function generate(body) {
     trackTypes: Array.isArray(body.trackTypes) ? body.trackTypes.filter(role => allowedRoles.has(role)) : []
   };
 
-  if (!apiKey.startsWith('sk-') || apiKey.length < 20) throw new Error('Enter a valid OpenAI API key.');
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(model)) throw new Error('Enter a valid model name.');
   if (!prompt || prompt.length > 2000) throw new Error('Describe your idea in 1–2,000 characters.');
   if (!Number.isFinite(settings.bpm) || settings.bpm < 40 || settings.bpm > 240) throw new Error('Tempo must be from 40 to 240 BPM.');
   if (!Number.isFinite(settings.bars) || settings.bars < 1 || settings.bars > 8) throw new Error('Choose from 1 to 8 bars.');
@@ -354,6 +313,7 @@ async function generate(body) {
       `Use ${settings.bars} bars of 4/4 at ${settings.bpm} BPM in ${settings.key} ${settings.scale}.`,
       `Target ${settings.swing}% swing. Use quarter-note beat positions starting at 0; every note must end within ${settings.bars * 4} beats.`,
       'For drums use General MIDI pitches: kick 36, snare 38, closed hi-hat 42, open hi-hat 46, clap 39, low tom 45.',
+      'Use compact JSON with at most 140 notes total across all tracks. Omit input settings from the result.',
       'Keep parts musically useful, varied, and editable. Return short track names and no lyrics.'
     ].join(' '),
     input: [{
@@ -370,15 +330,7 @@ async function generate(body) {
     }
   };
 
-  const result = await callOpenAI(apiKey, payload);
-
-  let arrangement;
-  try {
-    arrangement = JSON.parse(outputText(result));
-  } catch (error) {
-    throw new Error(error?.message || 'Could not read the AI arrangement. Please try again.');
-  }
-  return normaliseArrangement(arrangement, settings);
+  return normaliseArrangement(await complete(client, payload), settings);
 }
 
 function normaliseCoach(value, settings) {
@@ -434,8 +386,8 @@ function normaliseCoach(value, settings) {
 }
 
 async function recommend(body) {
-  const apiKey = String(body.apiKey ?? '').trim();
-  const model = String(body.model ?? '').trim();
+  const client = connection(body);
+  const { model } = client;
   const prompt = String(body.prompt ?? '').trim();
   const settings = {
     bpm: Math.round(Number(body.bpm)),
@@ -446,8 +398,6 @@ async function recommend(body) {
     prompt
   };
 
-  if (!apiKey.startsWith('sk-') || apiKey.length < 20) throw new Error('Enter a valid OpenAI API key for AI recommendations.');
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(model)) throw new Error('Enter a valid model name.');
   if (!prompt || prompt.length > 2000) throw new Error('Describe the sound you want in 1–2,000 characters.');
   if (!Number.isFinite(settings.bpm) || settings.bpm < 40 || settings.bpm > 240) throw new Error('Tempo must be from 40 to 240 BPM.');
   if (!Number.isFinite(settings.swing) || settings.swing < 0 || settings.swing > 75) throw new Error('Swing must be from 0 to 75%.');
@@ -479,26 +429,12 @@ async function recommend(body) {
       }
     }
   };
-  const result = await callOpenAI(apiKey, payload);
-  let advice;
-  try {
-    advice = JSON.parse(outputText(result));
-  } catch (error) {
-    throw new Error(error?.message || 'Could not read the BPM and plug-in advice. Please try again.');
-  }
-  return normaliseCoach(advice, settings);
-}
-
-function assistantCredentials(body) {
-  const apiKey = String(body.apiKey ?? '').trim();
-  const model = String(body.model ?? '').trim();
-  if (!apiKey.startsWith('sk-') || apiKey.length < 20) throw new Error('Add your OpenAI API key in Beat Lab to use this AI tool.');
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(model)) throw new Error('Enter a valid model name in Beat Lab.');
-  return { apiKey, model };
+  return normaliseCoach(await complete(client, payload), settings);
 }
 
 async function structuredAssistant(body, config) {
-  const { apiKey, model } = assistantCredentials(body);
+  const client = connection(body);
+  const { model } = client;
   const payload = {
     model,
     store: false,
@@ -514,12 +450,7 @@ async function structuredAssistant(body, config) {
       }
     }
   };
-  const result = await callOpenAI(apiKey, payload);
-  try {
-    return JSON.parse(outputText(result));
-  } catch (error) {
-    throw new Error(error?.message || 'The AI returned an unreadable answer. Please try again.');
-  }
+  return complete(client, payload);
 }
 
 function textList(value, count = 10, limit = 260) {
@@ -536,7 +467,7 @@ async function generateIdeas(body) {
     instructions: 'You are a practical music co-writer. Create three distinct, usable, original music directions from the user’s mood or scene. Keep descriptions concise. Suggest BPM, key, groove, sound palette, a lyric seed, and arrangement direction. Use genre and musical traits only; do not imitate a named artist or existing song.',
     input: { scene: prompt, energy, vocal }
   });
-  if (!Array.isArray(value.ideas)) throw new Error('The idea generator returned no ideas. Please try again.');
+  if (!Array.isArray(value.ideas) || !value.ideas.length) throw new Error('The idea generator returned no ideas. Please try again.');
   return { ideas: value.ideas.slice(0, 3).map(idea => ({
     title: String(idea.title || 'New direction').slice(0, 90),
     style: String(idea.style || '').slice(0, 100),
@@ -544,7 +475,7 @@ async function generateIdeas(body) {
     key: String(idea.key || 'A minor').slice(0, 40),
     groove: String(idea.groove || '').slice(0, 240),
     soundPalette: textList(idea.soundPalette, 8, 100),
-    lyricSeed: String(idea.lyricSeed || '').slice(0, 240),
+    lyricSeed: vocal === 'Instrumental' ? '' : String(idea.lyricSeed || '').slice(0, 240),
     arrangement: String(idea.arrangement || '').slice(0, 300)
   })) };
 }
@@ -620,18 +551,17 @@ async function forgePlugin(body) {
 }
 
 async function chatWithProducer(body) {
-  const apiKey = String(body.apiKey ?? '').trim();
-  const model = String(body.model ?? '').trim();
-  if (!apiKey.startsWith('sk-') || apiKey.length < 20) throw new Error('Enter a valid OpenAI API key in Beat Lab.');
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(model)) throw new Error('Enter a valid model name in Beat Lab.');
+  const client = connection(body);
+  const { model } = client;
   if (!Array.isArray(body.messages)) throw new Error('Write a message to start the producer chat.');
 
   const messages = body.messages.slice(-12).map(item => {
     const role = item?.role === 'assistant' ? 'assistant' : item?.role === 'user' ? 'user' : '';
     const content = String(item?.content ?? '').trim();
-    if (!role || !content || content.length > 1600) return null;
+    if (!role || !content || content.length > (role === 'assistant' ? 6000 : 1600)) return null;
     return { role, content };
   }).filter(Boolean);
+  while (messages[0]?.role === 'assistant') messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== 'user') {
     throw new Error('Send a message to start or continue the chat.');
   }
@@ -640,15 +570,13 @@ async function chatWithProducer(body) {
   const bpm = Number.isFinite(bpmValue) ? Math.min(240, Math.max(40, Math.round(bpmValue))) : 120;
   const key = String(body.context?.key ?? 'C').slice(0, 4);
   const scale = String(body.context?.scale ?? 'Minor').slice(0, 20);
-  const result = await callOpenAI(apiKey, {
+  const reply = await complete(client, {
     model,
     store: false,
-    instructions: 'You are FL//AI Producer, a friendly, sharp studio-side co-pilot. Speak directly and naturally, like a helpful producer chatting in the studio. Help with beatmaking, BPM, drum grooves, chords, arranging, sound selection, mixing basics, original lyric ideas, and concrete FL Studio steps. Be encouraging without empty praise. Give actionable answers with examples; keep simple questions concise and explain beginner concepts in plain language. The current Beat Lab settings are ' + bpm + ' BPM, ' + key + ' ' + scale + '; treat them as useful context, not as the user’s entire FL Studio project. You cannot see, hear, or control FL Studio or the user’s project. Never claim that you read project audio, changed FL Studio, or created/installed a compiled plug-in. For lyric requests, create original material and do not imitate a named artist; describe broad musical traits instead.',
+    instructions: 'You are Beat Buddy, a friendly, sharp studio-side co-pilot. Speak directly and naturally, like a helpful producer chatting in the studio. Help with beatmaking, BPM, drum grooves, chords, arranging, sound selection, mixing basics, original lyric ideas, and concrete FL Studio steps. Be encouraging without empty praise. Give actionable answers with examples; keep simple questions concise and explain beginner concepts in plain language. The current Beat Lab settings are ' + bpm + ' BPM, ' + key + ' ' + scale + '; treat them as useful context, not as the user’s entire FL Studio project. You cannot see, hear, or control FL Studio or the user’s project. Never claim that you read project audio, changed FL Studio, or created/installed a compiled plug-in. For lyric requests, create original material and do not imitate a named artist; describe broad musical traits instead.',
     input: messages.map(item => ({ role: item.role, content: item.content })),
     max_output_tokens: 1000
   });
-  const reply = outputText(result);
-  if (!reply) throw new Error('The producer bot returned an empty reply. Try again.');
   return { reply: reply.slice(0, 6000) };
 }
 
@@ -658,6 +586,16 @@ async function serveStatic(request, response, pathname) {
     ['/index.html', 'index.html'],
     ['/styles.css', 'styles.css'],
     ['/app.js', 'app.js'],
+    ['/kits.mjs', 'kits.mjs'],
+    ['/pack-ui.mjs', 'pack-ui.mjs'],
+    ['/sleeve.css', 'sleeve.css'],
+    ['/workshops.mjs', 'workshops.mjs'],
+    ['/providers.mjs', 'providers.mjs'],
+    ['/audio-engine.mjs', 'audio-engine.mjs'],
+    ['/editor.mjs', 'editor.mjs'],
+    ['/song.mjs', 'song.mjs'],
+    ['/wav.mjs', 'wav.mjs'],
+    ['/host.mjs', 'host.mjs'],
     ['/music-core.mjs', 'music-core.mjs']
   ]);
   const fileName = allowedFiles.get(pathname);
@@ -697,7 +635,7 @@ const server = createServer(async (request, response) => {
   }
 
   const url = new URL(request.url ?? '/', origin);
-  const assistantRoutes = ['/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat'];
+  const assistantRoutes = ['/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
   if (request.method === 'POST' && assistantRoutes.includes(url.pathname)) {
     if (!allowedOrigins.has(request.headers.origin)) {
       sendJson(response, 403, { error: 'Request origin was rejected.' });
@@ -710,7 +648,11 @@ const server = createServer(async (request, response) => {
 
     try {
       const body = await readJsonBody(request);
-      if (url.pathname === '/api/coach') {
+      if (url.pathname === '/api/models') {
+        sendJson(response, 200, await listModels(body));
+      } else if (url.pathname === '/api/test') {
+        sendJson(response, 200, await testConnection(body));
+      } else if (url.pathname === '/api/coach') {
         const recommendation = await recommend(body);
         sendJson(response, 200, { recommendation });
       } else if (url.pathname === '/api/ideas') {

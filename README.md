@@ -1,71 +1,39 @@
-# Beat Buddy
+# Beat Buddy 1.0.0
 
-**FL//AI (Beat Buddy) is a Windows VST3 bridge and local producer companion for beat ideas, producer chat, music lessons, lyric drafts, plug-in blueprints, and editable MIDI.**
+A Windows VST3 instrument and standalone beat maker by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-FL//AI opens in FL Studio as a native VST3 mixer effect with a cyberpunk-inspired editor. Set a BPM and click **Open FL//AI Studio** to open the companion in your browser with that tempo. Use Beat Lab to create a melody, chords, bass, and drums, preview them, and export editable MIDI. Idea Signal suggests styles, BPM, keys, grooves, and sound palettes. Producer Chat is a conversational studio partner for beatmaking, FL Studio steps, music theory, lyrics, and sound ideas; it keeps up to the last 12 turns in the current tab. Music School teaches production concepts with exercises. Lyrics Lab drafts original lyrics from a theme. Plugin Forge designs a control panel and FL Studio build recipe for a sound you want to make. Offline sketches, quick lessons, starter plug-in blueprints, and idea cards work without an API key.
+[Download Beat Buddy 1.0.0 for Windows x64](https://github.com/6Garlido9/FL-AI/archive/refs/tags/v1.0.0.zip)
 
-## Try it
+## Start here
 
-1. Install [Node.js 22 or newer](https://nodejs.org/).
-2. Extract this ZIP to a folder such as `Documents\BeatBuddyAI`.
-3. Double-click `start.cmd`. Beat Buddy opens in your browser. Keep the command window open while you use the companion and VST3 bridge.
-4. Click **Make a quick sketch** to try the app without an API key.
-5. In **Beat Lab**, make a sketch offline or add an [OpenAI API key](https://platform.openai.com/api-keys) for AI arrangements and coaching. The key is entered in the Beat Lab panel and reused for the other AI workspaces during that session.
-6. Try **Producer Chat**, **Idea Signal**, **Music School**, **Lyrics Lab**, or **Plugin Forge** from the tool tabs. AI writing and design features need the key; offline lessons, ideas, and starter designs do not.
-7. Export MIDI from Beat Lab and drag the `.mid` into FL Studio’s Piano Roll or Playlist. Use the plug-in recipe or blueprint to recreate the suggested sound with your own FL Studio tools.
+1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default location. Extract the entire ZIP.
+2. **Standalone** — double-click `start.cmd`. Keep the command window open during your session. Press Ctrl+C there to stop the local server.
+3. **FL Studio** — close FL Studio, then run `Install-FLAI.cmd` as administrator. The editor needs Microsoft Edge WebView2 Runtime and Node at `C:\Program Files\nodejs\node.exe`. Scan in **Options → Manage plugins → Find installed plugins**. Add **Beat Buddy** as an instrument from the Channel Rack. No separate server launch is needed.
+4. Choose **Jungle** and press **Make a beat**. Press **Preview** to listen. If **Play with host** is on, set FL Studio to 165 BPM for this example.
 
-## Use the FL Studio plug-in
+## Bring your own drums
 
-1. Right-click `Install-FLAI.cmd` and choose **Run as administrator**. It copies the included VST3 bundle into `C:\Program Files\Common Files\VST3`. You can also copy the `FLAIAssistant.vst3` folder there manually.
-2. In FL Studio, open **Options → File settings → Manage plugins** and choose **Find installed plugins**. Confirm that VST3 scanning is enabled.
-3. Add **FL//AI Producer Companion** to a mixer track as an effect and open its editor.
-4. Start Beat Buddy with `start.cmd`, set the plug-in's BPM, then click **Open FL//AI Studio**. The beat, lesson, idea, lyric, and sound-design tools run in the companion browser window.
+Open **My drum kit → Add folder** or **Add WAVs**. Unzip packs first. Beat Buddy looks at up to 512 WAV files and matches recognizable file or folder names to kick, snare, clap, closed hat, open hat and tom. Pick another file from any pad and use its play button to audition it. Unmatched pads keep their previous sounds. Use **Restore built-in drums** before switching packs if you want a fresh start.
 
-The VST3 is an audio pass-through effect and launcher. It does not process or read the FL Studio project, audio, or MIDI. Its editor is inside FL Studio; the AI workspaces open in the companion browser. The companion needs Node.js 22 or newer and an API key for AI-generated content. Offline sketches, ideas, lessons, and starter designs remain available without a key.
+For a drum break, open **Cut hits from a drum loop**. Pick a loop and try 16 equal slices per bar. Listen to different slice numbers and assign the hits you like. Slicing uses a fixed grid, so trim any silence at the start of the loop first. Each file can be up to 24 MiB. Each selected hit or slice can be up to three seconds.
 
-The download does not need `npm install` or any third-party JavaScript packages. `start.cmd` runs the included local server.
+**Save kit** writes a reusable `.kit.json`. **Save project** and VST3 state include the six active drum sounds as mono 44.1 kHz PCM16 where customized. The folder itself stays local. Reopen it to browse unassigned samples again. Save a project before closing the standalone window. Only share exported kits or projects if you want to share the embedded sounds too.
 
-The ZIP also includes `examples\Beat-Buddy-Sample.mid`, an original four-track A-minor sketch you can import into FL Studio to try the MIDI workflow right away.
+## Finish a track
 
-## What it can do
+- Select a lane to edit notes or tap drum steps. Lock tracks you like before trying another pattern. Change the key, scale, bars, swing and instruments under **Key, tracks & description**.
+- Use the mixer to adjust level, stereo placement, mute and solo. Turn a pattern into a 16, 32 or 64 bar arrangement with **Song builder**. Save the original before replacing a project.
+- **Export WAV** captures the stereo preview. **Export MIDI** or **Drag MIDI** transfers notes for your own instruments. Custom hits play in both engines, but the native synth, built-in drums and mix may sound different from the preview.
+- **Play with host** follows the host transport and tempo. **Native loop** plays through the plug-in output while the host is stopped and processing audio. Incoming MIDI channel 10 plays drums. Other channels play a lead.
 
-- Create 1, 2, 4, or 8 bars in 4/4.
-- Set tempo, key, scale, and swing.
-- Select melody, chords, bass, and drums independently.
-- Use AI to produce an original arrangement and short production notes.
-- Make an offline rule-based sketch with no network request.
-- Recommend BPM, a tempo range, swing, and musical feel from the prompt, with an offline quick-pick mode.
-- Build track-specific FL Studio instrument and effect chains with reasons and practical starting settings.
-- Export plug-in-chain suggestions as `.beatbuddy-recipes.json`.
-- Generate three music directions with a style, BPM, key, groove, sound palette, and lyric seed; load an idea into Beat Lab.
-- Chat with the FL//AI Producer persona about beats, BPM, arrangements, FL Studio steps, lyrics, production lessons, and sound choices. Recent messages stay in memory in the open browser tab and go to the AI only when you send a message.
-- Learn BPM, beat programming, scales, chords, bass, arrangement, and mixing through AI lessons or offline quick guides.
-- Draft original lyrics from a user-provided theme, mood, style, structure, and language; copy the draft for editing.
-- Forge a sound-design blueprint with control ideas, signal flow, stock FL Studio tools, and steps to recreate it; export the JSON blueprint.
-- Preview the arrangement in the browser with guide tones.
-- Export a standard Type 1 MIDI file with tempo, time signature, and separate tracks.
-- Save and reopen `.beatbuddy.json` project files. API keys are not included in project exports.
+## Other tools
 
-## API key and data
+**Idea Signal** sends ideas to Beat Lab or Lyrics Lab. **Music School** has seven offline topics at three levels. **Lyrics Lab** lets you write and save a text draft. **Plugin Forge** offers build guides for sounds and effects. **Producer Chat** answers production questions using the selected model.
 
-Beat Buddy binds its local server to `127.0.0.1`, and its browser page sends requests only to that local server. The key is kept in memory for the current app session, is not saved to disk, is not written to logs, and is sent to OpenAI in the HTTPS authorization header when you choose an AI feature. Producer Chat sends the recent conversation turns and current Beat Lab BPM/key/scale when you submit a message. The relevant prompt, music settings, and selected options are sent for other AI requests. Beat Buddy does not read your FL Studio project or audio.
+Online features are optional. Open **AI settings**, choose a provider, enter its key if required and select a text model. OpenRouter generation needs Structured Outputs support. Test Connection checks basic chat only. Requests may incur provider charges. Use only a trusted custom endpoint. Your selected provider receives your prompt and relevant settings. Chat includes up to five previous exchanges and the new message. Credentials, chat and lyric drafts are excluded from project saves. Copy or save lyrics before closing the session.
 
-The API key belongs to the person using the app. API usage is billed separately from ChatGPT subscriptions; see [OpenAI’s billing guide](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). The app uses Structured Outputs to request a predictable MIDI arrangement format; see the [OpenAI documentation](https://platform.openai.com/docs/guides/structured-outputs?api-mode=responses).
+## Development
 
-## Automated tests
+Run `npm test` with Node.js 22 or newer. No npm dependencies are required. The standalone app lives in `public/` with `server.mjs` and `ai-client.mjs`. See [the native build guide](native-plugin/instrument/README.md) to rebuild the included Windows bundle and refresh its embedded Studio files.
 
-Run `npm test` (or `node --test`) from the project folder with Node.js 22 or newer.
-No install or API key is needed. The tests cover offline sketches, project imports,
-MIDI export and local HTTP requests. They start a temporary server on a free
-loopback port without opening a browser. Live AI responses, browser playback
-and the native plug-in in FL Studio still need separate testing.
-
-## Distribution notes
-
-This download is a functional beta, not a polished commercial release or `.exe` installer. The included VST3 is installable and opens the companion, but the AI workspaces themselves run in a browser. Plugin Forge creates sound-design blueprints; it does not compile custom synth plug-ins. Customers need Node.js 22+ and their own API key for AI features; offline sketching, MIDI export, quick lessons, idea cards, starter BPM/chain recommendations, and starter plug-in blueprints work without one. The current preview is a guide sound, and FL Studio instruments create the final sound after MIDI import.
-
-Before selling publicly, finish and review the product name/brand, written licence and refund/support terms, clean-machine installation, API-key handling, model availability, MIDI import in supported FL Studio versions, and your distribution method. The working name “Beat Buddy” has not been checked for trademark availability. This project is independent and not affiliated with Image-Line or OpenAI.
-
-## FL Studio plug-in references
-
-The suggested stock plug-ins are based on Image-Line’s manuals for [FLEX](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/plugins/FLEX.htm), [FPC](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/FPC.htm), [Fruity Delay 3](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Fruity%20Delay%203.htm), [Fruity Soft Clipper](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Fruity%2520Soft%2520Clipper.htm), and the [FL Studio effect plug-in list](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/effects_plugins.htm). Plug-in availability may depend on the FL Studio version and edition you own.
+This is an independent project. See [third-party notices](THIRD-PARTY-NOTICES.txt) for bundled components.

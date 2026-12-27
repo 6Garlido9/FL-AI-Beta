@@ -1,0 +1,21 @@
+# Local downloads, exports and development files
+*.zip
+*.kit.json
+*.beatbuddy.json
+*.wav
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+build/
+
+# Earlier releases retained locally
+/FLAIAssistant.vst3/
+/Install-Legacy-Bridge.cmd
+/native-plugin/CMakeLists.txt
+/native-plugin/source/
+/COMMERCIAL-RELEASE-CHECKLIST.md
+/examples/

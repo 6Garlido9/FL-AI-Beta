@@ -1,0 +1,11 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.mjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.exe binary
+*.dll binary
+*.vst3 binary
+BeatBuddy.vst3/Contents/Resources/*-LICENSE.txt -text -whitespace

@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
@@ -42,7 +43,10 @@ function post(route, body, headers = {}) {
 test('the plug-in URL and browser assets load with the expected content types', async () => {
   for (const [path, type] of [
     ['/?bpm=145', 'text/html'], ['/styles.css', 'text/css'],
-    ['/app.js', 'text/javascript'], ['/music-core.mjs', 'text/javascript']
+    ['/app.js', 'text/javascript'], ['/music-core.mjs', 'text/javascript'], ['/audio-engine.mjs', 'text/javascript'],
+    ['/sleeve.css', 'text/css'], ['/kits.mjs', 'text/javascript'], ['/pack-ui.mjs', 'text/javascript'],
+    ['/workshops.mjs', 'text/javascript'], ['/providers.mjs', 'text/javascript'], ['/editor.mjs', 'text/javascript'],
+    ['/song.mjs', 'text/javascript'], ['/wav.mjs', 'text/javascript'], ['/host.mjs', 'text/javascript']
   ]) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
@@ -76,4 +80,52 @@ test('API checks origin, content type, JSON syntax and request size', async () =
   assert.equal(malformed.status, 400);
   assert.match((await malformed.json()).error, /JSON/);
   assert.equal((await post('chat', 'x'.repeat(128 * 1024 + 1))).status, 413);
+});
+
+test('a keyless custom server supports model discovery, testing and all seven tools', async t => {
+  function sample(schema) {
+    if (schema.type === 'array') return [sample(schema.items)];
+    if (schema.type === 'object') return Object.fromEntries(
+      Object.entries(schema.properties).map(([field, sub]) => [field, sample(sub)]));
+    if (schema.type === 'string') return schema.enum?.[0] ?? 'Test';
+    return schema.minimum ?? 1;
+  }
+  let received;
+  const fake = createServer(async (req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.headers.authorization) return res.writeHead(401).end('{}');
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'local:8b' }] }));
+    if (req.url !== '/v1/chat/completions') return res.writeHead(404).end('{}');
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { messages, model } = JSON.parse(body);
+    received = messages;
+    if (model !== 'local:8b') return res.writeHead(400).end('{}');
+    const schema = messages[0].content.split('JSON Schema:\n')[1];
+    const content = schema ? JSON.stringify(sample(JSON.parse(schema))) : 'OK';
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  fake.listen(0, '127.0.0.1');
+  await once(fake, 'listening');
+  t.after(() => fake.close());
+  const config = { provider: 'custom', model: 'local:8b', baseUrl: 'http://127.0.0.1:' + fake.address().port + '/v1/' };
+  const sketch = { bpm: 120, bars: 4, trackTypes: ['melody'], prompt: 'Keys' };
+  const cases = {
+    models: [{}, 'models'], test: [{}, 'connected'], generate: [sketch, 'arrangement'],
+    coach: [sketch, 'recommendation'], ideas: [{ prompt: 'Rain' }, 'ideas'],
+    learn: [{ topic: 'Tempo' }, 'lesson'], lyrics: [{ theme: 'Winter' }, 'lyrics'],
+    plugin: [{ brief: 'Bass' }, 'blueprint'], chat: [{ messages: [{ role: 'user', content: 'Help' }] }, 'reply']
+  };
+  for (const [route, [body, field]] of Object.entries(cases)) {
+    const response = await post(route, JSON.stringify({ ...config, ...body }));
+    const data = await response.json();
+    assert.equal(response.status, 200, route + ' ' + data.error);
+    assert.ok(data[field], route);
+  }
+  const messages = [{ role: 'user', content: 'Start' }, { role: 'assistant', content: 'x'.repeat(2200) }, { role: 'user', content: 'Continue' }];
+  const followup = await post('chat', JSON.stringify({ ...config, messages }));
+  assert.equal(followup.status, 200);
+  assert.deepEqual(received.slice(1), messages);
+  const instrumental = await post('ideas', JSON.stringify({ ...config, prompt: 'Rain', vocal: 'Instrumental' }));
+  assert.equal((await instrumental.json()).ideas[0].lyricSeed, '');
 });

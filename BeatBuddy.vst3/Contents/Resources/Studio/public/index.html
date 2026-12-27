@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5efdd">
+  <title>Beat Buddy • Garlido</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/sleeve.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="wordmark"><span aria-hidden="true">✹</span> Beat Buddy <small>by Garlido</small></div>
+      <div class="topbar-right">
+        <span class="privacy-pill"><span class="privacy-dot"></span>v1.0.0</span>
+        <button class="text-button" type="button" id="ai-settings">AI settings</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <div id="host-bar" hidden>
+        <strong>Beat Buddy · VST3</strong>
+        <output id="host-clock">Waiting for host tempo</output>
+        <button id="native-play" class="secondary-button" disabled type="button">▶ Native loop</button>
+        <label><input id="host-sync" type="checkbox" checked> Play with host</label>
+        <select id="drag-part" aria-label="MIDI parts to drag"><option value="all">All tracks</option></select>
+        <button id="drag-midi" class="secondary-button" disabled type="button">⠿ Drag MIDI</button>
+        <span>Custom drums follow your project. MIDI transfers notes only.</span>
+      </div>
+
+
+      <nav class="tool-nav" aria-label="Producer tools">
+        <button class="tool-tab active" type="button" data-workspace="beat-workspace"><span>01</span> Beat Lab</button>
+        <button class="tool-tab" type="button" data-workspace="ideas-workspace"><span>02</span> Idea Signal</button>
+        <button class="tool-tab" type="button" data-workspace="learn-workspace"><span>03</span> Music School</button>
+        <button class="tool-tab" type="button" data-workspace="lyrics-workspace"><span>04</span> Lyrics Lab</button>
+        <button class="tool-tab" type="button" data-workspace="plugin-workspace"><span>05</span> Plugin Forge</button>
+        <button class="tool-tab" type="button" data-workspace="chat-workspace"><span>06</span> Producer Chat</button>
+      </nav>
+
+      <div class="workspace-panel active" id="beat-workspace">
+      <section class="studio-grid" aria-label="Music idea studio">
+        <aside class="control-panel panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">Side A · Make</p><h2>Start a beat</h2></div>
+            <span class="step-icon">✹</span>
+          </div>
+
+          <div class="field-row">
+            <div class="field grow">
+              <label class="field-label" for="genre">Style</label>
+              <select id="genre"><option value="auto">Automatic</option></select>
+            </div>
+            <div class="field tempo-field">
+              <label class="field-label" for="bpm">Tempo</label>
+              <div class="unit-input"><input id="bpm" type="number" min="40" max="240" value="120"><span>BPM</span></div>
+            </div>
+          </div>
+          <div class="shortcuts"><button type="button" data-style="jungle">Jungle</button><button type="button" data-style="lofi">Lo-fi</button><button type="button" data-style="house">House</button><button type="button" data-style="trap">Trap</button></div>
+          <button id="offline-generate" class="offline-button" type="button">Make a beat <span>offline</span></button>
+          <p class="field-help">Choose a style or start as you are. You can edit every note afterwards.</p>
+          <details class="custom-kit" id="kit-panel">
+            <summary>My drum kit <span id="kit-count">0 of 6 custom</span></summary>
+            <p>Add an unzipped WAV folder or choose several files. Names like kick, snare and hat fill pads automatically. Audio stays on this computer.</p>
+            <div class="pack-actions">
+              <button type="button" data-pick="pack-folder">Add folder</button>
+              <input id="pack-folder" type="file" webkitdirectory multiple hidden>
+              <button type="button" data-pick="pack-files">Add WAVs</button>
+              <input id="pack-files" type="file" accept=".wav" multiple hidden>
+              <button type="button" data-pick="load-kit">Open kit</button>
+              <input id="load-kit" type="file" accept=".json" hidden>
+              <button type="button" id="save-kit" disabled>Save kit</button>
+            </div>
+            <p id="kit-status" role="status">Use hits up to 3 seconds. Turn on Drums before making a beat.</p>
+            <div id="sample-slots"></div>
+            <details class="chopper">
+              <summary>Cut hits from a drum loop</summary>
+              <p>Pick a break. Try 16 slices for one bar or 32 for two. Listen to a slice, then put it on a pad.</p>
+              <select id="break-file" aria-label="Drum loop"><option value="">Add WAVs first</option></select>
+              <div class="slice-row">
+                <label>Slices<select id="slice-count"><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
+                <label>Slice #<input id="slice-index" type="number" min="1" max="16" value="1"></label>
+                <label>Pad<select id="slice-slot"></select></label>
+              </div>
+              <div class="pack-actions"><button type="button" id="slice-play">▶ Listen</button><button type="button" id="slice-use">Assign to pad</button></div>
+            </details>
+            <button type="button" class="text-button" id="reset-kit">Restore built-in drums</button>
+          </details>
+          <details class="tuning" id="beat-tuning"><summary>Key, tracks &amp; description</summary>
+
+          <div class="field-row">
+            <div class="field grow">
+              <label class="field-label" for="key">Key</label>
+              <select id="key">
+                <option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option>
+                <option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option>
+              </select>
+            </div>
+            <div class="field grow">
+              <label class="field-label" for="scale">Scale</label>
+              <select id="scale"><option value="minor">Minor</option><option value="major">Major</option><option value="dorian">Dorian</option><option value="phrygian">Phrygian</option><option value="pentatonic">Pentatonic</option></select>
+            </div>
+            <div class="field bars-field">
+              <label class="field-label" for="bars">Pattern</label>
+              <select id="bars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select>
+            </div>
+          </div>
+
+          <div class="slider-heading"><label class="field-label" for="swing">Swing</label><output id="swing-value" for="swing">0%</output></div>
+          <input id="swing" class="range-input" type="range" min="0" max="75" value="0">
+
+          <div class="field track-field">
+            <span class="field-label">Tracks to create</span>
+            <div class="track-options">
+              <label class="track-chip selected"><input type="checkbox" value="melody" checked><span class="chip-dot melody-dot"></span>Melody</label>
+              <label class="track-chip selected"><input type="checkbox" value="chords" checked><span class="chip-dot chords-dot"></span>Chords</label>
+              <label class="track-chip selected"><input type="checkbox" value="bass" checked><span class="chip-dot bass-dot"></span>Bass</label>
+              <label class="track-chip selected"><input type="checkbox" value="drums" checked><span class="chip-dot drums-dot"></span>Drums</label>
+            </div>
+          </div>
+
+          <label class="field-label prompt-label" for="prompt">Describe the sound (optional offline)</label>
+          <textarea id="prompt" rows="4" maxlength="2000" placeholder="A warm late-night beat with soft keys, a simple melody, and dusty drums…"></textarea>
+          <div class="prompt-bottom"><span>Tip: mention mood, rhythm, instruments, or energy.</span><span id="prompt-count">0 / 2000</span></div>
+
+            <div class="field grow">
+              <label class="field-label" for="seed">Pattern code · reuse to repeat a beat</label>
+              <input id="seed" maxlength="32" placeholder="Random" autocomplete="off">
+            </div>
+          </details>
+          <details class="tuning" id="ai-options"><summary>Optional AI settings</summary>
+          <label class="field-label" for="provider">AI provider · optional for offline sketches</label>
+          <select id="provider" autocomplete="off"></select>
+          <div id="custom-endpoint" hidden>
+            <label class="field-label" for="base-url">API base URL</label>
+            <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1">
+            <p class="field-help">Only use a trusted Chat Completions server. It receives your key and requests.</p>
+          </div>
+          <label class="field-label" for="api-key">API key <span id="key-mode"></span></label>
+          <div class="input-with-action">
+            <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Session only" aria-describedby="key-help">
+            <button id="toggle-key" class="icon-button" type="button" aria-label="Show API key" title="Show or hide key">◉</button>
+          </div>
+          <p id="key-help" class="field-help">Keys stay in this tab between requests. Switching providers clears your key and chat.</p>
+
+          <div class="field-row model-row">
+            <div class="field grow">
+              <label class="field-label" for="model">Model</label>
+              <input id="model" list="models" type="text" placeholder="Type or refresh" value="gpt-4.1-mini" autocomplete="off" spellcheck="false">
+            </div>
+
+          </div>
+
+          <datalist id="models"></datalist>
+          <div class="connection-actions">
+            <button type="button" class="secondary-button" id="refresh-models">Refresh models</button>
+            <button type="button" class="secondary-button" id="test-connection">Test connection</button>
+          </div>
+          <p id="connection-status" class="field-help" role="status"></p>
+          <p class="field-help">Testing sends a short prompt. Provider charges may apply.</p>
+          </details>
+          <button id="generate" class="primary-button" type="button"><span class="button-glyph">✹</span><span>Generate with AI</span><span class="button-arrow">↗</span></button>
+        </aside>
+
+        <section class="result-panel panel" aria-live="polite">
+          <div class="result-header">
+            <div><p class="eyebrow">Side B · Listen</p><h2 id="project-title">Your session</h2></div>
+            <div class="result-actions">
+              <button id="preview" class="secondary-button" type="button" disabled><span>▶</span> Preview</button>
+              <button id="stop-preview" class="icon-button stop-button" type="button" disabled aria-label="Stop preview" title="Stop preview">■</button>
+            </div>
+          </div>
+          <div id="status" class="status-card" role="status"><span class="status-spark">✹</span><span>Press Make a beat, then Preview to hear it.</span></div>
+          <div id="summary" class="summary-text">Try Jungle for fast, chopped drums. Add your own sounds under My drum kit.</div>
+          <div id="song-builder" hidden>
+            <div class="song-tools">
+              <strong>Song builder</strong>
+              <select id="song-form" aria-label="Song structure">
+                <option value="classic">Verse / chorus</option>
+                <option value="hook">Hook first</option>
+                <option value="dance">Build / drop</option>
+              </select>
+              <select id="song-length" aria-label="Song length">
+                <option value="16">16 bars</option><option value="32" selected>32 bars</option><option value="64">64 bars</option>
+              </select>
+              <output id="song-time"></output>
+              <button type="button" class="secondary-button" id="build-song">Arrange song</button>
+              <button type="button" class="secondary-button" id="restore-pattern" hidden>Restore pattern</button>
+            </div>
+            <div id="song-sections" aria-label="Preview range"></div>
+          </div>
+          <div id="progression" class="progression-row" hidden></div>
+          <div id="arrangement" class="arrangement empty-arrangement">
+            <svg class="sleeve" viewBox="0 0 540 225" aria-hidden="true">
+              <path fill="#fcb347" d="M0 161Q75 90 170 150T360 155T540 128V225H0Z"/>
+              <circle cx="406" cy="72" r="44" fill="#ff7046"/>
+              <path fill="#97bcb0" d="M0 172Q80 125 202 174T394 147T540 148V225H0Z"/>
+              <path fill="#224db2" d="M0 180Q110 121 242 189T540 158V225H0Z"/>
+              <g transform="translate(261 107) rotate(-13)" stroke="#192e32" stroke-width="5" stroke-linecap="round">
+                <path d="M-23 59L-43 92H-68M20 61L32 95H54" fill="none" stroke-width="10"/>
+                <circle r="74" fill="#192e32"/>
+                <g stroke="#668781" stroke-width="1.5" fill="none"><circle r="64"/><circle r="58"/><circle r="52"/></g>
+                <circle r="44" fill="#ffcc58"/>
+                <path d="M-15 -12v8M13 -12v8M-16 10q16 22 32 0" fill="none"/>
+                <path d="M-79 0C-84 -122 84 -122 79 0" fill="none" stroke-width="11"/>
+                <rect x="-89" y="-18" width="24" height="48" rx="9" fill="#ff7046"/><rect x="65" y="-18" width="24" height="48" rx="9" fill="#ff7046"/>
+              </g>
+              <path fill="#224db2" d="M90 30l6 23 23 6-23 6-6 23-6-23-23-6 23-6zm64 44 4 14 14 4-14 4-4 14-4-14-14-4 14-4z"/>
+            </svg>
+            <p>Want to draw your own notes?</p>
+            <span>Melody · Chords · Bass · Drums</span>
+            <button type="button" class="secondary-button" id="blank-project">Open a blank pattern</button>
+          </div>
+          <div id="editor" hidden>
+            <div class="edit-tools">
+              <strong id="edit-mode">Piano roll</strong>
+              <button type="button" id="edit-play" disabled>▶ Play</button>
+              <label><input id="edit-loop" type="checkbox"> Loop</label>
+              <select id="edit-track" aria-label="Track to edit"></select>
+              <select id="edit-bar" aria-label="Bar to edit"></select>
+              <select id="edit-grid" aria-label="Snap grid">
+                <option value="16">1/16</option><option value="32">1/32</option>
+              </select>
+              <button type="button" id="edit-undo" disabled>Undo</button>
+              <button type="button" id="edit-redo" disabled>Redo</button>
+            </div>
+            <div id="roll-scroll" tabindex="0" aria-label="Note editor">
+              <div id="roll-board"></div>
+            </div>
+            <div class="edit-tools">
+              <label>Velocity <input id="edit-velocity" type="range" min="1" max="127" value="94"><output id="velocity-value">94</output></label>
+              <label id="length-label">Beats <input id="edit-length" type="number" min="0.05" max="8" step="any" value="0.5"></label>
+              <button type="button" id="edit-delete" disabled>Delete note</button>
+              <button type="button" id="copy-bar">Copy to next bar</button>
+            </div>
+            <p id="edit-hint"></p>
+            <div class="mix-heading"><strong>Mixer</strong><span>Preview + WAV · MIDI includes every track</span></div>
+            <div id="mixer"></div>
+          </div>
+          <div class="groove-actions">
+            <button type="button" class="secondary-button" id="reroll" disabled>↻ Try another pattern</button>
+            <label><input id="loop" type="checkbox"> Loop preview</label>
+          </div>
+
+          <div class="result-footer">
+            <div class="arrangement-meta"><span id="track-count">No arrangement yet</span><span class="meta-separator">·</span><span id="meter-label">4 bars / 4⁄4</span><span class="meta-separator">·</span><span id="tempo-label">120 BPM</span></div>
+            <div class="export-actions">
+              <button id="save-project" class="text-button" type="button" disabled>Save project</button>
+              <button id="export-midi" class="export-button" type="button" disabled>Export MIDI <span>↓</span></button>
+              <button id="export-wav" class="export-button" type="button" disabled>Export WAV <span>↓</span></button>
+              <label class="text-button import-button" for="open-project">Open project</label>
+              <input id="open-project" type="file" accept="application/json,.json" hidden>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="coach-panel panel" aria-labelledby="coach-title" aria-live="polite">
+        <div class="coach-header">
+          <div><p class="eyebrow">Need a hand?</p><h2 id="coach-title">BPM + Plug-in Coach</h2></div>
+          <span class="coach-badge">FL Studio recipes</span>
+        </div>
+        <p class="coach-intro">Get a tempo recommendation and a track-by-track instrument and effect chain with useful starting settings.</p>
+        <div class="coach-actions">
+          <button id="ai-coach" class="primary-button coach-ai-button" type="button"><span class="button-glyph">✹</span><span>AI recommend BPM + chains</span><span class="button-arrow">↗</span></button>
+          <button id="offline-coach" class="offline-button" type="button">Quick recommendation <span>offline · no API key</span></button>
+        </div>
+        <p id="coach-status" class="coach-status" role="status">AI recommendations use your selected provider and music description. Offline recommendations are available anytime.</p>
+        <div id="coach-result" class="coach-result" hidden></div>
+        <div class="coach-footer">
+          <span>Recipes describe plug-ins and settings to add in FL Studio; they do not compile or install VST plug-in files.</span>
+          <button id="export-recipes" class="text-button" type="button" disabled>Export recipes ↓</button>
+        </div>
+      </section>
+      </div>
+
+      <section class="workspace-panel panel" id="ideas-workspace" aria-labelledby="ideas-title" hidden>
+        <div class="workspace-heading">
+          <div><p class="eyebrow">Idea Signal</p><h2 id="ideas-title">Find a direction</h2></div>
+          <span class="workspace-icon">✹</span>
+        </div>
+        <p class="workspace-copy">Tell the idea engine what you feel. Get a few starting directions for style, tempo, key, groove, sounds, and a lyric seed.</p>
+        <div class="creation-grid">
+          <div class="form-column">
+            <label class="field-label" for="idea-prompt">Mood, scene, or story</label>
+            <textarea id="idea-prompt" rows="4" maxlength="700" placeholder="Rain on a neon street after a long night. Confident but lonely…"></textarea>
+            <div class="field-row">
+              <div class="field grow"><label class="field-label" for="idea-energy">Energy</label><select id="idea-energy"><option>Low and spacious</option><option selected>Mid energy</option><option>High energy</option></select></div>
+              <div class="field grow"><label class="field-label" for="idea-vocal">Vocal direction</label><select id="idea-vocal"><option>Instrumental</option><option selected>Any</option><option>Rap</option><option>Sung</option></select></div>
+            </div>
+            <div class="action-row"><button id="generate-ideas" class="primary-button" type="button"><span class="button-glyph">✹</span><span>Generate idea directions</span><span class="button-arrow">↗</span></button><button id="offline-ideas" class="offline-button" type="button">Starter ideas <span>offline</span></button></div>
+            <p id="ideas-status" class="module-status" role="status">AI ideas use the AI provider from Beat Lab. Starter ideas work offline.</p>
+          </div>
+          <div id="ideas-output" class="module-output empty-output"><div class="empty-note-mark">⌁</div><p>Your next direction will appear here.</p><span>Style · tempo · sound palette · lyric seed</span></div>
+        </div>
+      </section>
+
+      <section class="workspace-panel panel" id="learn-workspace" aria-labelledby="learn-title" hidden>
+        <div class="workspace-heading">
+          <div><p class="eyebrow">Learn by making</p><h2 id="learn-title">Music School</h2></div>
+          <span class="workspace-icon">⌁</span>
+        </div>
+        <p class="workspace-copy">Pick a topic. Get a plain-language explanation, a short studio exercise, and a quick self-check.</p>
+        <div class="learning-controls">
+          <div class="field grow"><label class="field-label" for="lesson-topic">Topic</label><select id="lesson-topic"><option value="BPM and groove">BPM and groove</option><option value="Building a beat">Building a beat</option><option value="Scales and keys">Scales and keys</option><option value="Chords and progressions">Chords and progressions</option><option value="Bass lines">Bass lines</option><option value="Song arrangement">Song arrangement</option><option value="Mixing basics">Mixing basics</option></select></div>
+          <div class="field grow"><label class="field-label" for="lesson-level">Your level</label><select id="lesson-level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
+        </div>
+        <div class="action-row"><button id="generate-lesson" class="primary-button" type="button"><span class="button-glyph">✹</span><span>Build me a lesson</span><span class="button-arrow">↗</span></button><button id="offline-lesson" class="offline-button" type="button">Quick lesson <span>offline</span></button></div>
+        <p id="lesson-status" class="module-status" role="status">Ask AI for a lesson or open a quick offline guide.</p>
+        <div id="lesson-output" class="module-output empty-output"><div class="empty-note-mark">⌁</div><p>Your lesson will appear here.</p><span>Learn it · try it · hear it</span></div>
+      </section>
+
+      <section class="workspace-panel panel" id="lyrics-workspace" aria-labelledby="lyrics-title" hidden>
+        <div class="workspace-heading">
+          <div><p class="eyebrow">Songwriting</p><h2 id="lyrics-title">Lyrics Lab</h2></div>
+          <span class="workspace-icon">✎</span>
+        </div>
+        <p class="workspace-copy">Build original song lyrics from your own theme. Choose a mood and structure, then edit your draft. Save a text file before closing Studio.</p>
+        <div class="creation-grid">
+          <div class="form-column">
+            <label class="field-label" for="lyrics-theme">What is the song about?</label>
+            <textarea id="lyrics-theme" rows="4" maxlength="1000" placeholder="Leaving your hometown to chase a bigger life, and missing the people you left behind…"></textarea>
+            <div class="field-row">
+              <div class="field grow"><label class="field-label" for="lyrics-style">Genre / sound</label><select id="lyrics-style"><option>Hip-hop</option><option>Pop</option><option>R&amp;B</option><option>Rock</option><option>Electronic</option><option>Indie</option><option>Choose for me</option></select></div>
+              <div class="field grow"><label class="field-label" for="lyrics-mood">Mood</label><select id="lyrics-mood"><option>Reflective</option><option>Defiant</option><option>Hopeful</option><option>Romantic</option><option>Dark</option><option>Playful</option></select></div>
+            </div>
+            <div class="field-row">
+              <div class="field grow"><label class="field-label" for="lyrics-language">Language</label><input id="lyrics-language" type="text" value="English" maxlength="60"></div>
+              <div class="field grow"><label class="field-label" for="lyrics-structure">Song structure</label><select id="lyrics-structure"><option>Hook + 2 verses</option><option>Verse + hook</option><option>Full song with bridge</option><option>Hook ideas only</option></select></div>
+            </div>
+            <button id="generate-lyrics" class="primary-button" type="button"><span class="button-glyph">✹</span><span>Write lyric draft</span><span class="button-arrow">↗</span></button>
+            <p id="lyrics-status" class="module-status" role="status">AI lyric drafting uses the AI provider from Beat Lab. Your lines are yours to reshape.</p>
+          </div>
+          <div class="lyrics-result-wrap"><div id="lyrics-output" class="module-output lyrics-card">
+            <label class="field-label" for="lyrics-editor">Your draft · editable offline</label>
+            <textarea id="lyrics-editor" rows="14" placeholder="Write here or generate a draft from your theme…"></textarea>
+            <div class="draft-actions">
+              <button id="copy-lyrics" class="small-action-button" type="button" disabled>Copy lyrics</button>
+              <button id="save-lyrics" class="small-action-button" type="button" disabled>Save .txt</button>
+              <button id="previous-lyrics" class="text-button" type="button" hidden>Swap drafts</button>
+            </div>
+            <div id="writer-notes" class="writer-notes" hidden></div>
+          </div></div>
+        </div>
+      </section>
+
+      <section class="workspace-panel panel" id="plugin-workspace" aria-labelledby="plugin-title" hidden>
+        <div class="workspace-heading">
+          <div><p class="eyebrow">Plugin Forge</p><h2 id="plugin-title">Design a sound</h2></div>
+          <span class="workspace-icon">⌘</span>
+        </div>
+        <p class="workspace-copy">Describe the sound you wish existed. Get a build guide with controls and signal flow for FL Studio. This tool exports a blueprint, not an installable plug-in.</p>
+        <div class="creation-grid">
+          <div class="form-column">
+            <label class="field-label" for="plugin-brief">Describe the sound or effect</label>
+            <textarea id="plugin-brief" rows="4" maxlength="1000" placeholder="A deep metallic bass synth with a moving filter and a one-knob distortion control…"></textarea>
+            <div class="field-row">
+              <div class="field grow"><label class="field-label" for="plugin-kind">Plugin type</label><select id="plugin-kind"><option>Instrument / synth</option><option>Effect</option><option>Drum tool</option><option>Surprise me</option></select></div>
+              <div class="field grow"><label class="field-label" for="plugin-use">Main use</label><select id="plugin-use"><option>Bass</option><option>Lead</option><option>Pad</option><option>Drums</option><option>Vocal</option><option>Mix bus</option></select></div>
+            </div>
+            <div class="action-row"><button id="forge-plugin" class="primary-button" type="button"><span class="button-glyph">✹</span><span>Forge plugin blueprint</span><span class="button-arrow">↗</span></button><button id="offline-plugin" class="offline-button" type="button">Starter blueprint <span>offline</span></button></div>
+            <p id="plugin-status" class="module-status" role="status">Blueprints specify how to build the sound in FL Studio. Native VST compilation is not part of this app.</p>
+          </div>
+          <div class="plugin-result-wrap"><div id="plugin-output" class="module-output empty-output"><div class="empty-note-mark">⌘</div><p>Your custom sound design will appear here.</p><span>Controls · signal chain · FL Studio setup</span></div><button id="save-guide" class="small-action-button" type="button" disabled>Save guide (.txt)</button><button id="export-blueprint" class="text-button copy-button" type="button" disabled>Save design (.json) ↓</button></div>
+        </div>
+      </section>
+
+      <section class="workspace-panel panel" id="chat-workspace" aria-labelledby="chat-title" hidden>
+        <div class="workspace-heading">
+          <div><p class="eyebrow">Producer Chat</p><h2 id="chat-title">Ask a production question</h2></div>
+          <span class="workspace-icon">✹</span>
+        </div>
+        <p class="workspace-copy">Talk through a beat, ask for a BPM or chord idea, get FL Studio steps, or brainstorm lyrics. Beat Buddy keeps the recent turns in this chat so you can build on the conversation.</p>
+        <div class="chat-layout">
+          <aside class="chat-rail">
+            <div class="chat-identity"><span class="chat-avatar">✹</span><div><strong>Beat Buddy</strong><span id="chat-provider"></span></div></div>
+            <p class="chat-rail-copy">A direct, creative studio partner for beatmaking, music theory, arrangement, lyrics, and sound design.</p>
+            <p class="chat-rail-label">QUICK STARTS</p>
+            <button class="chat-prompt" type="button" data-chat-prompt="Help me start a beat at my current BPM. Suggest a drum groove, chord progression, and one sound to try.">Start a beat</button>
+            <button class="chat-prompt" type="button" data-chat-prompt="Teach me one useful beginner music-production skill, then give me a small exercise to try in FL Studio.">Teach me something</button>
+            <button class="chat-prompt" type="button" data-chat-prompt="Give me three original song concepts with a mood, style direction, BPM range, and lyric seed.">Give me ideas</button>
+            <p class="chat-privacy">Recent messages go to the provider selected in Beat Lab. Beat Buddy does not save the chat to disk.</p>
+          </aside>
+          <div class="chat-main">
+            <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+              <article class="chat-message-row from-bot"><span class="chat-bot-mark">✹</span><div class="chat-bubble"><span class="chat-speaker">Beat Buddy PRODUCER</span><p>Hey, I’m your studio-side producer bot. Tell me what you’re making or what’s stuck. I can help with beats, BPM, chords, FL Studio steps, lyrics, and sound ideas.</p></div></article>
+            </div>
+            <form id="chat-form" class="chat-compose">
+              <label class="sr-only" for="chat-input">Message Beat Buddy</label>
+              <textarea id="chat-input" rows="3" maxlength="1600" placeholder="Ask your producer bot anything…" autocomplete="off"></textarea>
+              <button id="chat-send" class="primary-button chat-send" type="submit"><span>Send</span><span>↗</span></button>
+            </form>
+            <div class="chat-footer"><p id="chat-status" class="module-status" role="status">Choose your provider and model in Beat Lab. Shift+Enter makes a new line.</p><span id="chat-count" class="chat-count">0 / 1600</span><button id="chat-clear" class="text-button" type="button">New chat</button></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.0.0 · Garlido</span></footer>
+    </main>
+  </div>
+</body>
+</html>

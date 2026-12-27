@@ -1,0 +1,118 @@
+/* Beat Buddy / first pressing */
+:root {
+  --ink:#172e31; --paper:#fff9e9; --print:#214aaf; --orange:#ff8753;
+  --bg:#f4eedb; --panel:#193437; --panel-soft:#28484a; --text:var(--paper);
+  --muted:#c0d0c8; --soft:#e2edde; --line:#ffffff33;
+  --blue:#a4ccff; --mint:#ffcd5b; --violet:#ffa684;
+}
+body {
+  background:radial-gradient(#172e3114 .7px, transparent .9px) 0 0/5px 5px,var(--bg);
+  font:14px/1.45 'Trebuchet MS',Arial,sans-serif;
+  color:var(--ink);
+}
+.app-shell,.instrument .app-shell { width:min(1400px,100%); padding:0 clamp(12px,3vw,44px) 24px }
+.topbar {height:80px;border-bottom:2px solid var(--ink)}
+.wordmark,.panel h2,.panel .workspace-heading h2 {
+  font: bold 29px/1.05 Georgia,serif;letter-spacing:-1px;
+}
+.wordmark {display:flex;align-items:center;gap:10px;font-size:clamp(28px,4vw,47px);color:var(--print);letter-spacing:-2px}
+.wordmark span {color:#eb592f;font:44px/1 Arial;transform:rotate(-12deg)}
+.wordmark small {font:italic 16px Georgia;letter-spacing:0;color:var(--ink);transform:rotate(-7deg);margin:12px 0 0 4px}
+.privacy-pill,#ai-settings,.bottom-note,.bottom-note span {color:var(--ink);font:13px 'Trebuchet MS',sans-serif;letter-spacing:0;text-transform:none;border:none;background:none}
+.privacy-dot,.step-icon,.button-glyph,.tool-tab span {display:none}
+.tool-nav {margin:12px 0 16px;padding:0;gap:6px;flex-wrap:wrap;border:0;overflow:visible}
+.tool-tab,.tool-tab:hover,.tool-tab.active {
+  flex:1 1 auto;justify-content:center;min-height:38px;border:1px solid transparent;
+  border-radius:24px;color:var(--ink);font:700 14px 'Trebuchet MS',sans-serif;text-transform:none;letter-spacing:0;
+}
+.tool-tab:hover {background:#fffaf0;border-color:var(--ink)}
+.tool-tab.active {color:var(--paper);background:var(--print);border-color:var(--ink);box-shadow:0 2px var(--ink)}
+.studio-grid {grid-template-columns:minmax(305px,32%) minmax(0,1fr);align-items:start;gap:18px;margin-top:0}
+.panel {color:var(--text);border:2px solid var(--ink);border-radius:18px;background:var(--panel);box-shadow:3px 4px var(--ink)}
+.panel .eyebrow,.panel .lesson-subtitle,.panel .idea-index {font:bold 11px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--mint)}
+.panel :is(.field-label,.track-chip,.text-button,.secondary-button,.offline-button,.primary-button,.export-button,.small-action-button,.summary-text,.status-card,.coach-intro,.coach-status,.field-help,.prompt-bottom,.arrangement-meta,.groove-actions,.result-footer,.connection-actions button) {font-size:13px;letter-spacing:0;text-transform:none;line-height:1.4}
+.panel :is(.field-label,.summary-text,.field-help,.prompt-bottom,.arrangement-meta,.groove-actions,.coach-status,.status-card,.offline-button span,.text-button,.track-chip) {color:var(--soft)}
+.panel :is(.status-card.error,.field-help.error,.module-status.error,.coach-status.error) {color:#ffb397}
+.panel :is(input:not([type=checkbox],[type=range]),select,textarea) {font:14px 'Trebuchet MS',sans-serif;background:#10292c;color:var(--text);border:1px solid #76918e;border-radius:8px;min-width:0}
+.panel select {appearance:auto;padding-right:4px}
+.panel :is(input,textarea)::placeholder {color:#acbfbf}
+.panel .primary-button,.panel .export-button,#offline-generate {background:var(--mint);color:var(--ink);font-weight:bold;box-shadow:none;border:0;border-radius:9px}
+.panel .primary-button:hover:not(:disabled),#offline-generate:hover:not(:disabled),.panel .export-button:hover:not(:disabled) {background:#ffe5a7;color:var(--ink);transform:translateY(-1px)}
+#offline-generate {font-size:18px;min-height:48px;margin-top:16px}
+#offline-generate span {font:italic 15px Georgia;color:var(--ink)}
+#generate {color:var(--paper);background:transparent;border:1px solid #9db9af;margin-top:12px}
+#generate:hover {background:#2c5051;color:var(--paper)}
+.panel .secondary-button,.panel .offline-button,.panel .small-action-button {background:#29484b;border:1px solid #789793;border-radius:8px;color:var(--text)}
+.panel :is(.track-chip,.track-chip.selected) {border:1px solid #77938e;background:#10292c}
+.panel .track-chip.selected {background:#355f54;color:var(--paper)}
+.panel .field-help {line-height:1.45;margin:8px 0 14px}
+.panel .field-row {flex-wrap:wrap}
+.control-panel,.result-panel {padding:20px;min-width:0}
+.control-panel .field.grow {min-width:66px}
+.control-panel .tempo-field {width:105px}
+.panel-heading,.result-header {margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel .status-card {margin-top:0;background:#27474a;border:0}
+.tuning,.custom-kit {margin:0;border-top:1px solid #ffffff44;padding:12px 0;color:var(--paper);font-size:13px}
+.tuning summary,.custom-kit summary {font-weight:bold;font-size:15px;cursor:pointer}
+.tuning[open] summary,.custom-kit[open] summary {margin-bottom:12px;color:var(--mint)}
+#kit-count {float:right;font-weight:400;font-size:12px;line-height:22px}
+#kit-status {color:var(--mint)}
+.shortcuts,.pack-actions,.slice-row {display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.shortcuts button,.custom-kit button:not(.text-button) {padding:7px 10px;cursor:pointer;font:600 12px 'Trebuchet MS',sans-serif;color:var(--paper);background:#29484b;border:1px solid #789793;border-radius:8px}
+.shortcuts button {flex:1;background:transparent;border-radius:20px}
+.shortcuts button:hover,.custom-kit button:not(.text-button):hover {background:#406567}
+.custom-kit button:disabled {opacity:.4;cursor:default}
+.pad-row {display:grid;grid-template-columns:66px minmax(0,1fr) 35px;align-items:center;gap:5px;margin:6px 0}
+.pad-row select,.slice-row select,.slice-row input {width:100%;height:34px;font-size:13px}
+.slice-row label {flex:1;min-width:0}
+.slice-row label:last-child {flex:1.6}
+.chopper {margin:12px 0;padding:10px;border:1px dashed #90aba5;border-radius:8px}
+.empty-arrangement {flex:none;min-height:0;padding:0 0 18px;overflow:hidden;background:var(--paper);border:0;border-radius:12px;color:var(--ink)}
+.sleeve {width:100%;max-height:250px;display:block;background:linear-gradient(transparent 88%,#224db2 88%)}
+.empty-arrangement p {margin-top:8px;font:bold 20px Georgia;color:var(--ink);text-align:center}
+.empty-arrangement span {color:#395960;font-size:13px}
+#blank-project {background:var(--print);border:0;color:white}
+.panel .result-footer {gap:12px}
+.panel .export-actions {gap:12px}
+#host-bar:not([hidden]) {background:var(--ink);border-radius:0 0 12px 12px;padding:10px 14px;color:var(--paper);font-size:13px}
+#host-bar strong {color:#ffce5b;font:bold 18px Georgia}
+#host-bar span {display:none}
+.panel :is(.module-output,.chat-main,.chat-rail,.idea-card,.control-blueprint,.track-row,.plugin-chain) {background:#112b2e;border-color:#789793;border-radius:10px}
+.panel :is(.chat-bubble,.chat-prompt,.lesson-exercise,.writer-notes,.plugin-settings,.control-blueprint,.idea-palette) {background:#244447;border-color:#6d8580}
+.panel :is(.chat-speaker,.chat-identity span,.chat-rail-label,.lesson-exercise strong,.writer-notes strong) {font-size:11px;color:var(--mint)}
+.panel :is(.module-status,.chat-privacy,.chat-prompt,.chat-rail-copy,.empty-output>span,.idea-card>p,.lesson-steps,.control-blueprint p,.lesson-explanation,.blueprint-card>p,.lesson-exercise,.writer-notes) {color:#d2e0db}
+.panel .idea-card .small-action-button {color:var(--mint)}
+.panel .module-status.error {color:#ffb397}
+.panel .edit-tools :is(select,input),.panel .song-tools select {font-size:12px;width:auto;max-width:100%}
+.panel .edit-tools input[type=number] {width:75px}
+.panel :is(.mix-heading,.edit-tools,.song-tools,.song-tools button,#edit-hint,.mix-param,.track-name,.track-role) {font-size:12px}
+.panel button:disabled {cursor:default}
+button:focus-visible,summary:focus-visible,.panel :is(input,select,textarea):focus-visible {outline:3px solid #ff9967;outline-offset:3px}
+@media(max-width:860px) {
+  .studio-grid {grid-template-columns:minmax(0,1fr)}
+  .tool-tab {flex:1 1 28%;font-size:13px;padding:0 5px}
+  .topbar {height:62px}
+  .wordmark small,.privacy-pill {display:none}
+  .result-header {gap:10px}
+  .panel h2,.panel .workspace-heading h2 {font-size:24px}
+  .panel .coach-actions {grid-template-columns:1fr}
+  .wordmark {gap:5px}
+  .panel .field-row .field {flex:1 1 90px}
+}
+.control-panel .unit-input {background:#10292c;border:1px solid #76918e;border-radius:8px;justify-content:space-between}
+.control-panel .unit-input input#bpm {border:0;background:transparent;font-size:15px}
+.control-panel .unit-input span,.track-name span {color:#bacfc7;font-size:11px}
+.track-name strong,.track-name .lock-part {font-size:12px}
+.track-row {grid-template-columns:104px minmax(0,1fr)}
+.panel .track-name .lock-part {color:#ffe5a7}
+.panel .track-name .lock-part[aria-pressed=true] {text-decoration:underline}
+.midi-note {box-shadow:none}
+#kit-panel .pack-actions button,#kit-panel .pad-row button {min-height:32px}
+#kit-panel #reset-kit {margin-top:5px;text-decoration:underline}
+#kit-panel .pad-row select {padding:2px 6px}
+#kit-panel .pad-row button {padding:4px}
+#kit-panel .pad-row button:disabled {opacity:.45}
+.panel #song-builder {background:#10292c}
+.panel .edit-tools label {flex-wrap:wrap}
+.panel .field-help,.summary-text {overflow-wrap:anywhere}
+@media(min-width:861px) { .studio-grid {grid-template-columns:minmax(320px,32%) minmax(0,1fr)} }
