@@ -68,3 +68,44 @@ export function decodeKit(text, sampleRate) {
   });
   return result;
 }
+
+// Read RIFF metadata before allocating decoded audio. Individual pads and
+// whole breaks have tighter duration limits than a loop being sliced.
+export function checkWav(bytes, seconds, outputRate) {
+  const view = new DataView(bytes);
+  const u32 = offset => view.getUint32(offset, true);
+  const u16 = offset => view.getUint16(offset, true);
+  const tag = offset => String.fromCharCode(...new Uint8Array(bytes, offset, 4));
+  const invalid = () => { throw new Error('Choose a complete PCM or floating-point WAV file.'); };
+  if (bytes.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') invalid();
+  const end = u32(4) + 8;
+  if (end > bytes.byteLength) invalid();
+  let channels, rate, stride, size = 0, chunks = 0;
+  for (let offset = 12; offset + 8 <= end;) {
+    if (++chunks > 4096) invalid();
+    const id = tag(offset), length = u32(offset + 4), start = offset + 8;
+    if (start + length > end) invalid();
+    if (id === 'fmt ') {
+      if (length < 16 || channels) invalid();
+      const type = u16(start);
+      if (type === 65534 && length < 40) invalid();
+      const format = type === 65534 ? u16(start + 24) : type;
+      channels = u16(start + 2);
+      rate = u32(start + 4);
+      stride = u16(start + 12);
+      const bits = u16(start + 14);
+      if (channels < 1 || channels > 8 || rate < 8000 || rate > 384000 ||
+          stride !== channels * bits / 8 ||
+          !(format === 1 && [8,16,24,32].includes(bits) || format === 3 && [32,64].includes(bits))) invalid();
+    } else if (id === 'data') {
+      if (size || !length) invalid();
+      size = length;
+    }
+    offset = start + length + length % 2;
+  }
+  if (!stride || !size || size % stride) invalid();
+  const duration = size / stride / rate;
+  if (duration > seconds) throw new Error('Choose a shorter WAV or use the loop slicer.');
+  if (duration * outputRate * channels * 4 > 96 * 1024 * 1024) throw new Error('Choose a shorter WAV or fewer audio channels.');
+  return duration;
+}

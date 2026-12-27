@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessSlot, chop, encodeKit, decodeKit } from '../public/kits.mjs';
+import { encodeWav } from '../public/wav.mjs';
+import { checkWav, guessSlot, chop, encodeKit, decodeKit } from '../public/kits.mjs';
 import { makeOfflineSketch, sanitiseProject } from '../public/music-core.mjs';
 import { hostSnapshot } from '../public/host.mjs';
 import { renderPreview } from '../public/audio-engine.mjs';
@@ -47,4 +48,13 @@ test('Jungle kits reach the preview and host snapshot without losing notes or le
   assert.equal(JSON.parse(snapshot.split('\n')[1]).kit, kit);
   assert.notDeepEqual(renderPreview(project, 44100, decodeKit(kit, 44100)).slice(0,128),
     renderPreview(project, 44100).slice(0,128));
+});
+
+test('WAV metadata is checked against duration and complete audio before decoding', async () => {
+  const audio = new Float32Array(32000).fill(.25);
+  const wav = await encodeWav(audio, audio, 16000).arrayBuffer();
+  assert.equal(checkWav(wav, 3, 48000), 2);
+  assert.throws(() => checkWav(wav, 1, 48000), /shorter/);
+  assert.throws(() => checkWav(wav.slice(0, -1), 3, 48000), /complete/);
+  assert.throws(() => checkWav(new ArrayBuffer(16), 3, 48000), /complete/);
 });

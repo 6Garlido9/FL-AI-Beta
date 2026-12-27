@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { connection, complete, listModels, testConnection } from './ai-client.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -10,6 +11,9 @@ const publicRoot = join(root, 'public');
 // Keep a stable local port so the in-DAW plug-in can open the companion console.
 // Explicit PORT=0 lets tests use a free port alongside a running companion.
 const port = process.argv.includes('--instrument') || process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 47173;
+// Per-process browser request marker. Local clients can fetch the page too.
+const studioSession = randomBytes(32).toString('hex');
+let activeRequests = 0;
 const maxRequestBytes = 128 * 1024;
 const allowedRoles = new Set(['melody', 'chords', 'bass', 'drums', 'arp', 'pad']);
 const stockPlugins = [
@@ -614,9 +618,11 @@ async function serveStatic(request, response, pathname) {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     });
-    response.end(data);
+    response.end(fileName === 'index.html'
+      ? data.toString('utf8').replace('<head>', '<head><meta name="studio-session" content="' + studioSession + '">')
+      : data);
   } catch (error) {
     console.error(`Could not serve ${fileName}: ${error?.message || 'unknown file error'}`);
     response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -624,7 +630,15 @@ async function serveStatic(request, response, pathname) {
   }
 }
 
-const server = createServer(async (request, response) => {
+const server = createServer({
+  headersTimeout: 10000, requestTimeout: 30000, keepAliveTimeout: 5000,
+  maxHeaderSize: 16384, connectionsCheckingInterval: 5000
+}, async (request, response) => {
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.setHeader('X-Frame-Options', 'DENY');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
   const address = server.address();
   const origin = `http://127.0.0.1:${address.port}`;
   const allowedOrigins = new Set([origin, `http://localhost:${address.port}`]);
@@ -635,20 +649,42 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const url = new URL(request.url ?? '/', origin);
+  let url;
+  try {
+    url = new URL(request.url ?? '/', origin);
+    if (url.origin !== origin || !request.url.startsWith('/')) throw new Error();
+  } catch {
+    sendJson(response, 400, { error: 'Invalid local request.' });
+    return;
+  }
   const assistantRoutes = ['/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
   if (request.method === 'POST' && assistantRoutes.includes(url.pathname)) {
-    if (!allowedOrigins.has(request.headers.origin)) {
+    if (!allowedOrigins.has(request.headers.origin) || request.headers.origin !== 'http://' + host) {
       sendJson(response, 403, { error: 'Request origin was rejected.' });
       return;
     }
-    if (!String(request.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
+    if (request.headers['x-beat-buddy-session'] !== studioSession) {
+      sendJson(response, 403, { error: 'Studio session changed. Save your project and reopen Beat Buddy.' });
+      return;
+    }
+    if (String(request.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') {
       sendJson(response, 415, { error: 'Send JSON data.' });
       return;
     }
 
+    if (Number(request.headers['content-length']) > maxRequestBytes) {
+      response.setHeader('Connection', 'close');
+      sendJson(response, 413, { error: 'Request is too large.' });
+      return;
+    }
+    if (activeRequests >= 4) {
+      sendJson(response, 429, { error: 'Studio is busy. Wait for a request to finish.' });
+      return;
+    }
+    activeRequests++;
     try {
       const body = await readJsonBody(request);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected a JSON object.');
       if (url.pathname === '/api/models') {
         sendJson(response, 200, await listModels(body));
       } else if (url.pathname === '/api/test') {
@@ -671,7 +707,11 @@ const server = createServer(async (request, response) => {
         sendJson(response, 200, { arrangement });
       }
     } catch (error) {
-      sendJson(response, error?.status || 400, { error: error?.message || 'The request could not be completed.' });
+      const message = error instanceof TypeError || error instanceof RangeError ?
+        'Check the request and model format.' : error?.message || 'The request could not be completed.';
+      sendJson(response, error?.status === 413 ? 413 : 400, { error: message });
+    } finally {
+      activeRequests--;
     }
     return;
   }
@@ -691,6 +731,11 @@ server.listen(port, '127.0.0.1', () => {
   console.log(`Beat Buddy is running at ${appUrl}`);
   console.log('This local window must stay open while you use the app. Press Ctrl+C to stop.');
 
+  if (process.platform === 'darwin' && !process.argv.includes('--no-browser') && !process.argv.includes('--instrument')) {
+    const opener = spawn('/usr/bin/open', [appUrl], { stdio: 'ignore' });
+    opener.on('error', () => console.log('Open the link above in your browser.'));
+    opener.unref();
+  }
   if (!process.argv.includes('--no-browser') && process.platform === 'win32') {
     const opener = spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${appUrl}"`], {
       detached: true,

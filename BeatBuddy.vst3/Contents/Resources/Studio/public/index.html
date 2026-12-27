@@ -14,7 +14,7 @@
     <header class="topbar">
       <div class="wordmark"><span aria-hidden="true">✹</span> Beat Buddy <small>by Garlido</small></div>
       <div class="topbar-right">
-        <span class="privacy-pill"><span class="privacy-dot"></span>v1.1.0</span>
+        <span class="privacy-pill"><span class="privacy-dot"></span>v1.1.1</span>
         <button class="text-button" type="button" id="ai-settings">AI settings</button>
       </div>
     </header>
@@ -158,7 +158,8 @@
             <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Session only" aria-describedby="key-help">
             <button id="toggle-key" class="icon-button" type="button" aria-label="Show API key" title="Show or hide key">◉</button>
           </div>
-          <p id="key-help" class="field-help">Keys stay in this tab between requests. Switching providers clears your key and chat.</p>
+          <button type="button" class="text-button" id="clear-session">Clear key &amp; chat</button>
+          <p id="key-help" class="field-help">Shown keys hide after 10 seconds. Switching providers clears your key and chat. Clearing a key cannot recall requests already sent.</p>
 
           <div class="field-row model-row">
             <div class="field grow">
@@ -413,7 +414,7 @@
         </div>
       </section>
 
-      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.1.0 · Garlido</span></footer>
+      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.1.1 · Garlido</span></footer>
     </main>
   </div>
 </body>

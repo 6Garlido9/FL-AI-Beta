@@ -110,3 +110,14 @@ test('OpenRouter auto requests strict outputs only for structured work and never
   await assert.rejects(run, /404.*Structured Outputs/);
   assert.equal(requests.length, 6);
 });
+
+test('provider reply limits cover both advertised and streamed bytes without quoting content', async t => {
+  let reply = new Response('{}', { headers: { 'content-length': '3000000' } });
+  t.mock.method(globalThis, 'fetch', async () => reply);
+  const check = () => testConnection(settings);
+  await assert.rejects(check, /too large/);
+  reply = new Response(JSON.stringify({ value: key + ' '.repeat(2 * 1024 * 1024) }));
+  await assert.rejects(check, error => /too large/.test(error.message) && !error.message.includes(key));
+  reply = Response.json(null);
+  await assert.rejects(check, /unexpected response format/);
+});

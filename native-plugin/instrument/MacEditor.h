@@ -88,7 +88,7 @@
     [web callAsyncJavaScript:@"window.bbReceive(message)" arguments:@{@"message":message} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
 }
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message {
-    if(!owner || !origin || !message.frameInfo.mainFrame || ![message.frameInfo.request.URL.absoluteString hasPrefix:origin] ||
+    if(!owner || !origin || !message.frameInfo.mainFrame || ![message.frameInfo.request.URL.absoluteString isEqualToString:[origin stringByAppendingString:@"?instrument=1"]] ||
        ![message.body isKindOfClass:NSString.class])return;
     NSString *s=message.body;
     if([s isEqualToString:@"ready"]) { ready=YES;seen=owner->version-1; }
@@ -100,7 +100,7 @@
 - (void)webView:(WKWebView*)view decidePolicyForNavigationAction:(WKNavigationAction*)action decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
     NSString *url=action.request.URL.absoluteString;
     if(action.shouldPerformDownload && [url hasPrefix:[@"blob:" stringByAppendingString:origin]]) reply(WKNavigationActionPolicyDownload);
-    else reply([url hasPrefix:origin] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+    else reply([url isEqualToString:[origin stringByAppendingString:@"?instrument=1"]] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 - (void)webView:(WKWebView*)view navigationAction:(WKNavigationAction*)action didBecomeDownload:(WKDownload*)download { download.delegate=self; }
 - (void)download:(WKDownload*)download decideDestinationUsingResponse:(NSURLResponse*)response suggestedFilename:(NSString*)file completionHandler:(void (^)(NSURL*))reply {

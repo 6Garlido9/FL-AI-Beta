@@ -130,6 +130,7 @@ static void loaded(HRESULT hr,ICoreWebView2Controller* value) {
     ICoreWebView2Settings* settings=nullptr;
     if(SUCCEEDED(web->get_Settings(&settings))) {
         settings->put_AreDevToolsEnabled(FALSE);settings->put_AreDefaultContextMenusEnabled(FALSE);
+        settings->put_AreHostObjectsAllowed(FALSE);
         settings->put_IsStatusBarEnabled(FALSE);settings->Release();
     }
     EventRegistrationToken token{};

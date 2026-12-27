@@ -1,4 +1,4 @@
-import { slots, guessSlot, chop, encodeKit, decodeKit } from './kits.mjs';
+import { checkWav, slots, guessSlot, chop, encodeKit, decodeKit } from './kits.mjs';
 
 export function initPacks(context, apply, download) {
   const el = id => document.getElementById(id);
@@ -36,9 +36,11 @@ export function initPacks(context, apply, download) {
     status(label);
     apply(next);
   }
-  async function decode(file) {
+  async function decode(file, seconds = 3) {
     if (!file || file.size > 24 * 1024 * 1024) throw new Error('Choose a WAV under 24 MB.');
-    try { return await context().decodeAudioData(await file.arrayBuffer()); }
+    const bytes = await file.arrayBuffer();
+    checkWav(bytes, seconds, rate());
+    try { return await context().decodeAudioData(bytes); }
     catch { throw new Error('Cannot read ' + file.name + '. Choose a playable WAV.'); }
   }
 
@@ -137,7 +139,7 @@ export function initPacks(context, apply, download) {
     const parts = Number(el('slice-count').value), index = Number(el('slice-index').value) - 1;
     const token = ++revision;
     try {
-      const data = chop(await decode(files[Number(source)]), parts, index);
+      const data = chop(await decode(files[Number(source)], 3 * parts), parts, index);
       if (token !== revision) return;
       play(data);
       if (assign) {
@@ -176,6 +178,6 @@ export function initPacks(context, apply, download) {
     const index = el('break-file').value;
     if (!index) return null;
     const file = files[Number(index)];
-    return { buffer: await decode(file), name: file.name };
+    return { buffer: await decode(file, 24), name: file.name };
   }, get kit() { return encoded; } };
 }

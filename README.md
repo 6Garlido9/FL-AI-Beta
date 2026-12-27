@@ -1,10 +1,17 @@
-# Beat Buddy 1.1.0
+# Beat Buddy 1.1.1
 
 A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Download Beat Buddy 1.1.0 for Windows x64](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.0/Beat-Buddy-v1.1.0.zip)
+[Download Beat Buddy 1.1.1 for Windows x64](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.1/Beat-Buddy-v1.1.1.zip)
 
-[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.0/Beat-Buddy-v1.1.0-macOS-beta.zip)
+[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.1/Beat-Buddy-v1.1.1-macOS-beta.zip)
+
+## Privacy and file checks in 1.1.1
+
+- **AI settings → Clear key & chat** clears the key field and current conversation, including unsent chat text. Pending replies are discarded. Previously sent requests may still be processed by the provider. Revealed keys hide after ten seconds or when Studio loses focus.
+- AI requests use a same-origin check and a marker generated each time the local server starts. If you restart the server, save your work and reopen the Studio page. This is a browser safeguard, not authentication against other programs on your computer.
+- Project imports are limited to 16 MiB and kit imports to 4 MiB. Use standard PCM or floating-point WAVs up to 24 MiB. If an older sample no longer imports, convert it to a 16-bit PCM WAV.
+- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt) for the two release ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.1.1.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.1.1-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
 
 ## Mac beta
 

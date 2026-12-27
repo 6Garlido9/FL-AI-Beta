@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
-let server, origin;
+let server, origin, session;
 
 before(async () => {
   server = spawn(process.execPath, ['server.mjs', '--no-browser'], {
@@ -21,6 +21,9 @@ before(async () => {
       once(server, 'exit').then(([code]) => { throw new Error('Server exited with ' + code); })
     ]);
     origin = new URL(line.match(/http:\/\/127\.0\.0\.1:\d+/)[0]).origin;
+    const page = await (await fetch(origin)).text();
+    session = page.match(/name="studio-session" content="([a-f0-9]{64})"/)?.[1];
+    assert.ok(session);
   } finally {
     lines.close();
   }
@@ -36,7 +39,7 @@ after(async () => {
 
 function post(route, body, headers = {}) {
   return fetch(origin + '/api/' + route, {
-    method: 'POST', body, headers: { origin, 'content-type': 'application/json', ...headers }
+    method: 'POST', body, headers: { origin, 'x-beat-buddy-session': session, 'content-type': 'application/json', ...headers }
   });
 }
 
@@ -128,4 +131,17 @@ test('a keyless custom server supports model discovery, testing and all seven to
   assert.deepEqual(received.slice(1), messages);
   const instrumental = await post('ideas', JSON.stringify({ ...config, prompt: 'Rain', vocal: 'Instrumental' }));
   assert.equal((await instrumental.json()).ideas[0].lyricSeed, '');
+});
+
+test('only same-origin Studio sessions submit JSON objects and HTML stays private', async () => {
+  const page = await fetch(origin);
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  assert.equal(page.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.match(page.headers.get('permissions-policy'), /microphone=\(\)/);
+  assert.equal((await post('chat','{}',{'x-beat-buddy-session':''})).status,403);
+  assert.equal((await post('chat','{}',{'x-beat-buddy-session':'previous-session'})).status,403);
+  assert.equal((await post('chat','[]')).status,400);
+  assert.equal((await post('chat','null')).status,400);
+  assert.equal((await post('chat','{}',{'content-type':'application/json; charset=utf-8'})).status,400);
 });

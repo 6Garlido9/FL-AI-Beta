@@ -97,17 +97,41 @@ function invalidateConnection() {
   connectionStatus(providers[provider.value].base || 'Custom server · enter the base URL first');
 }
 
+let privacyRevision = 0;
+let privacyScope = new AbortController();
+let hideTimer;
+function concealKey() {
+  clearTimeout(hideTimer);
+  ui.apiKey.type = 'password';
+  byId('toggle-key').setAttribute('aria-label', 'Show API key');
+}
+function endPrivateSession({ keyEdited = false } = {}) {
+  privacyRevision++;
+  privacyScope.abort(new Error('AI settings changed. The previous reply was discarded.'));
+  privacyScope = new AbortController();
+  if (!keyEdited) {
+    concealKey();
+    ui.apiKey.value = '';
+  }
+  modelList.replaceChildren();
+  if (chatMessages.length || ui.chatSend.disabled || ui.chatMessages.querySelector('.from-user')) resetProducerChat(false);
+  if (!keyEdited) setComposer('');
+  invalidateConnection();
+}
+byId('clear-session').onclick = () => {
+  endPrivateSession();
+  connectionStatus('Key and chat cleared. The selected model is unchanged.');
+};
+window.addEventListener('pagehide', endPrivateSession);
+window.addEventListener('blur', concealKey);
+byId('ai-options').addEventListener('toggle', () => { if (!byId('ai-options').open) concealKey(); });
+
 function changeDestination() {
   const config = providers[provider.value];
   byId('custom-endpoint').hidden = provider.value !== 'custom';
   byId('key-mode').textContent = config.optionalKey ? '· optional' : '· required for AI';
-  ui.apiKey.value = '';
-  ui.apiKey.type = 'password';
-  byId('toggle-key').setAttribute('aria-label', 'Show API key');
-  modelList.replaceChildren();
   ui.model.value = config.model || '';
-  if (chatMessages.length || ui.chatSend.disabled || ui.chatMessages.querySelector('.from-user')) resetProducerChat(false);
-  invalidateConnection();
+  endPrivateSession();
 }
 
 async function checkProvider(list) {
@@ -135,10 +159,7 @@ for (const [id, item] of Object.entries(providers)) provider.add(new Option(item
 changeDestination();
 provider.addEventListener('change', changeDestination);
 endpoint.addEventListener('input', changeDestination);
-ui.apiKey.addEventListener('input', () => {
-  modelList.replaceChildren();
-  invalidateConnection();
-});
+ui.apiKey.addEventListener('input', () => endPrivateSession({ keyEdited: true }));
 ui.model.addEventListener('input', invalidateConnection);
 refresh.addEventListener('click', () => checkProvider(true));
 testButton.addEventListener('click', () => checkProvider(false));
@@ -159,7 +180,6 @@ document.querySelectorAll('.workspace-heading .workspace-icon').forEach(icon => 
 
 function selectedRequest() {
   return {
-    ...aiSettings(),
     bpm: Number(ui.bpm.value),
     key: ui.key.value,
     scale: ui.scale.value,
@@ -226,14 +246,7 @@ async function generateArrangement() {
   setStatus('Writing parts, checking the groove, and arranging your MIDI…', 'loading');
 
   try {
-    const response = await fetch('/api/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      cache: 'no-store'
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+    const result = await requestAiModule('/api/generate', request);
     locks.clear();
     project = result.arrangement;
     activeBreak = null;
@@ -424,14 +437,7 @@ async function generateAiRecommendation() {
   ui.aiCoach.querySelector('span:nth-child(2)').textContent = 'Finding your groove…';
   setCoachStatus('Considering the style, tempo, and selected tracks…', 'loading');
   try {
-    const response = await fetch('/api/coach', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      cache: 'no-store'
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+    const result = await requestAiModule('/api/coach', request);
     renderCoach(result.recommendation);
     setCoachStatus('Recommendation ready. Apply the tempo or export the plug-in recipe JSON.', 'ready');
   } catch (error) {
@@ -487,13 +493,20 @@ function setModuleStatus(element, message, kind = 'ready') {
 async function requestAiModule(path, payload) {
   if (needsKey()) throw new Error('Add your provider API key in Beat Lab to use this AI tool.');
   if (path !== '/api/models' && !ui.model.value.trim()) throw new Error('Choose a model in AI settings first.');
+  const revision = privacyRevision;
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    mode: 'same-origin', credentials: 'omit', redirect: 'error',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Beat-Buddy-Session': document.querySelector('meta[name="studio-session"]')?.content || ''
+    },
+    signal: privacyScope.signal,
     body: JSON.stringify({ ...payload, ...aiSettings() }),
     cache: 'no-store'
   });
   const result = await response.json().catch(() => ({}));
+  if (revision !== privacyRevision) throw new Error('AI settings changed. Please try again.');
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
 }
@@ -603,6 +616,7 @@ async function sendProducerMessage(message = ui.chatInput.value) {
 }
 
 function activateWorkspace(id) {
+  concealKey();
   document.querySelectorAll('.tool-tab').forEach(button => {
     button.classList.toggle('active', button.dataset.workspace === id);
     button.setAttribute('aria-pressed', String(button.dataset.workspace === id));
@@ -1517,7 +1531,11 @@ function loadProject(value) {
 
 async function openProject(file) {
   try {
-    loadProject(JSON.parse(await file.text()));
+    if (!file.size || file.size > 16 * 1024 * 1024) throw new Error('Choose a Beat Buddy project up to 16 MiB.');
+    const data = await file.text();
+    let value;
+    try { value = JSON.parse(data); } catch { throw new Error('Choose a valid Beat Buddy project JSON file.'); }
+    loadProject(value);
     setStatus('Project opened. Your API key was not part of the project file.', 'ready');
   } catch (error) {
     setStatus(error.message || 'Could not open that project file.', 'error');
@@ -1582,7 +1600,9 @@ ui.openProject.addEventListener('change', event => {
 ui.swing.addEventListener('input', () => { byId('swing-value').textContent = `${ui.swing.value}%`; });
 ui.prompt.addEventListener('input', () => { ui.promptCount.textContent = `${ui.prompt.value.length} / 2000`; });
 byId('toggle-key').addEventListener('click', event => {
+  clearTimeout(hideTimer);
   const showing = ui.apiKey.type === 'text';
+  if (!showing) hideTimer = setTimeout(concealKey, 10000);
   ui.apiKey.type = showing ? 'password' : 'text';
   event.currentTarget.setAttribute('aria-label', showing ? 'Show API key' : 'Hide API key');
 });

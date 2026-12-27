@@ -292,7 +292,7 @@ public:
     tresult PLUGIN_API getClassInfo2(int32 i,PClassInfo2* info) override {
         if(i)return kInvalidArgument;
         *info=PClassInfo2(instrumentId,PClassInfo::kManyInstances,kVstAudioEffectClass,"Beat Buddy",0,
-            "Instrument|Synth","Beat Buddy","1.1.0",kVstVersionString);
+            "Instrument|Synth","Beat Buddy","1.1.1",kVstVersionString);
         return kResultOk;
     }
     tresult PLUGIN_API createInstance(FIDString cid,FIDString iid,void** out) override {

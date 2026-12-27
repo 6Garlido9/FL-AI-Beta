@@ -34,6 +34,30 @@ export function connection(body, listing = false) {
   return { provider, base, headers, model };
 }
 
+class ProviderResponseError extends Error {}
+
+// Bound bytes after decompression, including providers without a Content-Length.
+async function providerJson(response, maxBytes) {
+  const tooLarge = new ProviderResponseError('Provider reply is too large. Try a smaller request.');
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel();
+    throw tooLarge;
+  }
+  if (!response.body) throw new ProviderResponseError('The provider returned an empty reply.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxBytes) throw tooLarge;
+    chunks.push(chunk);
+  }
+  const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ProviderResponseError('The provider returned an unexpected response format.');
+  }
+  return value;
+}
+
 async function request(client, path, body) {
   let response;
   try {
@@ -42,8 +66,9 @@ async function request(client, path, body) {
       body: body && JSON.stringify(body), redirect: 'error',
       signal: AbortSignal.timeout(body ? 90000 : 15000)
     });
-    if (response.ok) return await response.json();
+    if (response.ok) return await providerJson(response, body ? 2 * 1024 * 1024 : 8 * 1024 * 1024);
   } catch (error) {
+    if (error instanceof ProviderResponseError) throw error;
     if (error.name === 'TimeoutError') throw new Error('The provider timed out. Try a smaller request.');
     if (error instanceof SyntaxError) throw new Error('Expected JSON. Check your API base URL.');
     throw new Error('Cannot reach ' + providers[client.provider].name + '. Check the connection or start your local server.');
@@ -65,7 +90,7 @@ export async function listModels(body) {
   const ids = client.provider === 'gemini'
     ? result.models?.filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
     : result.data?.map(m => m.id);
-  const models = [...new Set((ids || []).filter(validModel))].sort();
+  const models = [...new Set((ids || []).filter(validModel))].sort().slice(0, 5000);
   if (!models.length) throw new Error('No models found. Load a model or enter its ID manually.');
   return { models };
 }
