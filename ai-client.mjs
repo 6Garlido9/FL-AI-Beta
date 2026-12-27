@@ -1,4 +1,4 @@
-import { providers } from './public/providers.mjs';
+import { providers, requestPlan, routerRates } from './public/providers.mjs';
 
 function customBase(value) {
   let url;
@@ -31,7 +31,8 @@ export function connection(body, listing = false) {
     headers['anthropic-version'] = '2023-06-01';
   } else if (provider === 'gemini') headers['x-goog-api-key'] = apiKey;
   else if (apiKey) headers.Authorization = 'Bearer ' + apiKey;
-  return { provider, base, headers, model };
+  const rate = typeof body.routerRate === 'string' && Object.hasOwn(routerRates, body.routerRate) ? body.routerRate : 'economy';
+  return { provider, base, headers, model, rate, beforeSend: body.beforeSend };
 }
 
 class ProviderResponseError extends Error {}
@@ -59,11 +60,14 @@ async function providerJson(response, maxBytes) {
 }
 
 async function request(client, path, body) {
+  const serialized = body && JSON.stringify(body);
+  if (serialized && Buffer.byteLength(serialized) > 24000) throw new Error('Prompt is too large. Shorten it or start a new chat.');
+  client.beforeSend?.();
   let response;
   try {
     response = await fetch(client.base + path, {
       method: body ? 'POST' : 'GET', headers: client.headers,
-      body: body && JSON.stringify(body), redirect: 'error',
+      body: serialized, redirect: 'error',
       signal: AbortSignal.timeout(body ? 90000 : 15000)
     });
     if (response.ok) return await providerJson(response, body ? 2 * 1024 * 1024 : 8 * 1024 * 1024);
@@ -75,8 +79,8 @@ async function request(client, path, body) {
   }
   // Upstream errors can echo keys or request bodies. Never forward them.
   await response.body?.cancel();
-  if (client.provider === 'openrouter' && body?.response_format && [400, 404].includes(response.status)) {
-    throw new Error('OpenRouter HTTP ' + response.status + '. Check the model ID and choose a model with Structured Outputs support.');
+  if (client.provider === 'openrouter' && body?.provider && [400, 404].includes(response.status)) {
+    throw new Error('OpenRouter HTTP ' + response.status + '. Check the model ID and price limits. Structured Outputs support is required for generation.');
   }
   const hints = { 400: 'Check the model and its supported features.', 401: 'Check your API key.',
     403: 'Check your access to this API.', 404: 'Check the endpoint and model ID.',
@@ -111,7 +115,7 @@ export async function complete(client, payload) {
   const { provider, model } = client;
   const { instructions, input, max_output_tokens: limit } = payload;
   const schema = payload.text?.format.schema;
-  const system = instructions + (schema ? '\nReturn only a JSON object matching this JSON Schema:\n' + JSON.stringify(schema) : '');
+  const system = instructions + (schema && provider !== 'openrouter' ? '\nReturn only a JSON object matching this JSON Schema:\n' + JSON.stringify(schema) : '');
   let text;
   if (provider === 'openai') {
     const result = await request(client, '/responses', payload);
@@ -129,10 +133,13 @@ export async function complete(client, payload) {
     text = result.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text).join('');
   } else {
     const body = { model, messages: [{ role: 'system', content: system }, ...input], max_tokens: limit, stream: false };
+    if (provider === 'openrouter') {
+      body.provider = { max_price: routerRates[client.rate], allow_fallbacks: false };
+    }
     if (provider === 'openrouter' && schema) {
       const { name, strict } = payload.text.format;
       body.response_format = { type: 'json_schema', json_schema: { name, strict, schema } };
-      body.provider = { require_parameters: true };
+      body.provider.require_parameters = true;
       body.plugins = [{ id: 'response-healing' }];
     }
     const result = await request(client, '/chat/completions', body);
@@ -162,6 +169,6 @@ export async function complete(client, payload) {
 export async function testConnection(body) {
   const client = connection(body);
   await complete(client, { model: client.model, instructions: 'Reply briefly.', store: false,
-    input: [{ role: 'user', content: 'Reply with OK.' }], max_output_tokens: 128 });
+    input: [{ role: 'user', content: 'Reply with OK.' }], max_output_tokens: requestPlan('test').tokens });
   return { connected: true };
 }

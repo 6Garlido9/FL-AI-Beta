@@ -2,7 +2,7 @@ import { guessBars, prepareBreak, restoreBreak, followBreak, addBreakLane } from
 import { initPacks } from './pack-ui.mjs';
 import { ideaKey, shapeIdea, practice, lyricText } from './workshops.mjs';
 import { createEditor, mixerLevels } from './editor.mjs';
-import { providers } from './providers.mjs';
+import { providers, dailyLimits, requestPlan } from './providers.mjs';
 import { arrangeSong, sectionTrack } from './song.mjs';
 import { hostSnapshot, dragMessage } from './host.mjs';
 import { makeChannel, makeMaster, makeSource, renderWav } from './wav.mjs';
@@ -73,6 +73,7 @@ let chatRevision = 0;
 function aiSettings() {
   return {
     provider: provider.value,
+    routerRate: provider.value === 'openrouter' ? byId('router-rate').value : undefined,
     baseUrl: provider.value === 'custom' ? endpoint.value.trim() : undefined,
     apiKey: ui.apiKey.value.trim(),
     model: ui.model.value.trim()
@@ -119,6 +120,8 @@ function endPrivateSession({ keyEdited = false } = {}) {
   invalidateConnection();
 }
 byId('clear-session').onclick = () => {
+  byId('ask-cost').checked = true;
+  byId('router-rate').value = 'economy';
   endPrivateSession();
   connectionStatus('Key and chat cleared. The selected model is unchanged.');
 };
@@ -128,6 +131,9 @@ byId('ai-options').addEventListener('toggle', () => { if (!byId('ai-options').op
 
 function changeDestination() {
   const config = providers[provider.value];
+  byId('router-options').hidden = provider.value !== 'openrouter';
+  byId('ask-cost').checked = true;
+  byId('router-rate').value = 'economy';
   byId('custom-endpoint').hidden = provider.value !== 'custom';
   byId('key-mode').textContent = config.optionalKey ? '· optional' : '· required for AI';
   ui.model.value = config.model || '';
@@ -490,9 +496,7 @@ function setModuleStatus(element, message, kind = 'ready') {
   element.className = `module-status${kind === 'error' ? ' error' : ''}${kind === 'loading' ? ' loading' : ''}`;
 }
 
-async function requestAiModule(path, payload) {
-  if (needsKey()) throw new Error('Add your provider API key in Beat Lab to use this AI tool.');
-  if (path !== '/api/models' && !ui.model.value.trim()) throw new Error('Choose a model in AI settings first.');
+async function studioPost(path, payload) {
   const revision = privacyRevision;
   const response = await fetch(path, {
     method: 'POST',
@@ -502,13 +506,83 @@ async function requestAiModule(path, payload) {
       'X-Beat-Buddy-Session': document.querySelector('meta[name="studio-session"]')?.content || ''
     },
     signal: privacyScope.signal,
-    body: JSON.stringify({ ...payload, ...aiSettings() }),
+    body: JSON.stringify(payload),
     cache: 'no-store'
   });
   const result = await response.json().catch(() => ({}));
   if (revision !== privacyRevision) throw new Error('AI settings changed. Please try again.');
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
+}
+
+const dailySelect = byId('usage-limit');
+const dailyText = byId('usage-count');
+const meter = byId('usage-meter');
+for (const n of dailyLimits) dailySelect.add(new Option(n ? n + ' requests' : 'Pause all API requests', n));
+let busySending = false;
+let usageRevision = 0;
+async function usage(change = {}) {
+  const revision = ++usageRevision;
+  try {
+    const data = await studioPost('/api/budget', change);
+    if (!dailyLimits.includes(data.limit) || !Number.isInteger(data.used)) throw new Error('Cannot read AI usage.');
+    if (revision === usageRevision) {
+      dailySelect.value = data.limit;
+      dailySelect.disabled = false;
+      meter.max = Math.max(1, data.limit);
+      meter.value = Math.min(meter.max, data.used);
+      dailyText.textContent = data.limit ? data.used + ' used · ' + Math.max(0, data.limit - data.used) + ' left today' : 'Paused · ' + data.used + ' already used today';
+    }
+    return data;
+  } catch (error) {
+    if (revision === usageRevision) dailyText.textContent = error.message;
+    throw error;
+  }
+}
+function refreshUsage() { return usage().catch(() => {}); }
+byId('ai-options').addEventListener('toggle', () => { if (byId('ai-options').open) refreshUsage(); });
+dailySelect.onchange = async () => {
+  const limit = Number(dailySelect.value);
+  dailySelect.disabled = true;
+  try {
+    const previous = await usage();
+    if (limit > previous.limit && !confirm('Raise the daily limit from ' + previous.limit + ' to ' + limit + ' for all Beat Buddy instances on this computer? Provider charges may apply.')) return;
+    dailySelect.disabled = true;
+    await usage({ limit });
+  } catch (error) { dailyText.textContent = error.message; }
+  finally { dailySelect.disabled = false; }
+};
+byId('ask-cost').onchange = e => {
+  if (!e.target.checked && !confirm('Skip send confirmations in this window? Your daily request limit will still apply.')) e.target.checked = true;
+};
+ui.apiKey.addEventListener('input', () => { byId('ask-cost').checked = true; });
+ui.model.addEventListener('input', () => { byId('ask-cost').checked = true; });
+byId('router-rate').onchange = () => { byId('ask-cost').checked = true; };
+
+async function requestAiModule(path, payload) {
+  if (needsKey()) throw new Error('Add your provider API key in Beat Lab to use this AI tool.');
+  if (path !== '/api/models' && !ui.model.value.trim()) throw new Error('Choose a model in AI settings first.');
+  if (busySending) throw new Error('Wait for your current provider request to finish.');
+  busySending = true;
+  let sent = false;
+  try {
+    const plan = requestPlan(path.slice(5), payload);
+    const { used, limit } = await usage();
+    if (!limit || used >= limit) throw new Error('AI requests paused or daily limit reached. Check AI settings or use an offline tool.');
+    const settings = aiSettings();
+    const destination = providers[settings.provider].name + (settings.baseUrl ? ' · ' + settings.baseUrl : '');
+    const lines = [plan.label + ' via ' + destination + '?',
+      plan.tokens ? settings.model + ' · up to ' + plan.tokens + ' output tokens requested' : 'One model list request. No text generation.',
+      (limit-used) + ' of ' + limit + ' requests left today. Failed sends count too.'];
+    if (settings.routerRate && plan.tokens) lines.push(byId('router-rate').selectedOptions[0].text);
+    lines.push('Provider fees can include input and other charges. Send once?');
+    if (byId('ask-cost').checked && !confirm(lines.join('\\n\\n'))) throw new Error('Cancelled. No provider request sent.');
+    sent = true;
+    return await studioPost(path, { ...payload, ...settings });
+  } finally {
+    busySending = false;
+    if (sent) refreshUsage();
+  }
 }
 
 function appendChatMessage(role, content) {
@@ -576,7 +650,7 @@ async function sendProducerMessage(message = ui.chatInput.value) {
   setModuleStatus(ui.chatStatus, 'Beat Buddy is thinking…', 'loading');
   try {
     const result = await requestAiModule('/api/chat', {
-      messages: [...chatMessages.slice(-10), pending],
+      messages: [...chatMessages.slice(-4), pending],
       context: {
         bpm: Number(ui.bpm.value),
         key: ui.key.value,

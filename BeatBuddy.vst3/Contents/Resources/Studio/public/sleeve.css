@@ -123,3 +123,13 @@ button:focus-visible,summary:focus-visible,.panel :is(input,select,textarea):foc
 #kit-panel #break-build {background:var(--mint);color:var(--ink)}
 #break-status {color:var(--mint)}
 #break-banner {color:#b4edcb;font-size:13px;border-left:3px solid #b4edcb;padding:5px 10px;margin-top:12px}
+
+.credit-guard { background:#10292c; padding:14px; border:1px solid #76918e; border-radius:12px; margin:12px 0 18px; font-size:13px }
+.credit-guard strong { font: bold 19px Georgia; color:var(--mint) }
+.credit-guard output { display:block; margin-top:8px; color:var(--paper); overflow-wrap:anywhere }
+.credit-guard progress { width:100%; height:12px; accent-color:var(--mint); margin:4px 0 12px }
+.credit-guard p { color:var(--muted); line-height:1.5; margin:9px 0 0 }
+.credit-guard label { display:block; margin:10px 0 5px }
+.credit-guard label.confirm-cost { display:flex; gap:7px; align-items:center; cursor:pointer }
+#ask-cost { width:16px; height:16px; accent-color:var(--mint) }
+#router-options { margin-top:12px }

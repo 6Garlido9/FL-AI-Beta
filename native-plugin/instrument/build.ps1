@@ -20,7 +20,7 @@ try {
     Copy-Item -LiteralPath "$root\pluginterfaces\LICENSE.txt" -Destination "$contents\Resources\VST3-LICENSE.txt"
     Copy-Item -LiteralPath "$root\llvm-mingw-20261215-ucrt-x86_64\LICENSE.TXT" -Destination "$contents\Resources\LLVM-LICENSE.txt"
     Copy-Item -LiteralPath "$project\public" -Destination $studio -Recurse -Force
-    Copy-Item -LiteralPath "$project\server.mjs","$project\ai-client.mjs","$project\package.json" -Destination $studio -Force
+    Copy-Item -LiteralPath "$project\server.mjs","$project\ai-client.mjs","$project\budget.mjs","$project\package.json" -Destination $studio -Force
     & $cc @flags Check.cpp -o "$root\BeatBuddyCheck.exe" -lole32 -luser32
     if ($LASTEXITCODE) {throw 'Test host build failed'}
     & "$root\BeatBuddyCheck.exe" "$bin\BeatBuddy.vst3"

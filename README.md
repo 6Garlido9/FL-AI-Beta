@@ -1,17 +1,24 @@
-# Beat Buddy 1.1.1
+# Beat Buddy 1.1.2
 
 A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Download Beat Buddy 1.1.1 for Windows x64](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.1/Beat-Buddy-v1.1.1.zip)
+[Download Beat Buddy 1.1.2 for Windows x64](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2.zip)
 
-[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.1/Beat-Buddy-v1.1.1-macOS-beta.zip)
+[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-macOS-beta.zip)
 
-## Privacy and file checks in 1.1.1
+## AI usage controls
+
+- Open **AI settings → Daily AI limit** to see how many requests you've used. The default is 10 attempts per UTC day across Studio windows, plug-ins and providers under the same computer account. Choose 0 to pause sends or set a limit of 5, 10, 20 or 50. Changing limits keeps today's count.
+- Studio asks before sending by default. Cancelling and offline tools use no requests. Model lists, connection tests, local AI endpoints and failed attempts count even if the provider charges nothing. Sends are spaced at least two seconds apart and Studio never retries automatically.
+- The counter resets at 00:00 UTC. Your home folder's `.beat-buddy/usage.json` stores the date, last send time, count and limit. Other computers and apps have separate usage.
+- Each tool limits reply length. OpenRouter defaults to Economy with [routing price limits](https://openrouter.ai/docs/guides/routing/provider-selection) of $1 per million input tokens and $4 per million output tokens. If no route matches, try another model. The counter cannot guarantee a bill amount. For a monetary ceiling, set a [key spending limit](https://openrouter.ai/docs/guides/overview/auth/management-api-keys) with your provider where available.
+
+## Privacy and file checks
 
 - **AI settings → Clear key & chat** clears the key field and current conversation, including unsent chat text. Pending replies are discarded. Previously sent requests may still be processed by the provider. Revealed keys hide after ten seconds or when Studio loses focus.
 - AI requests use a same-origin check and a marker generated each time the local server starts. If you restart the server, save your work and reopen the Studio page. This is a browser safeguard, not authentication against other programs on your computer.
 - Project imports are limited to 16 MiB and kit imports to 4 MiB. Use standard PCM or floating-point WAVs up to 24 MiB. If an older sample no longer imports, convert it to a 16-bit PCM WAV.
-- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt) for the two release ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.1.1.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.1.1-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
+- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/SHA256SUMS-v1.1.2.txt) for the two release ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.1.2.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.1.2-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
 
 ## Mac beta
 
@@ -62,10 +69,10 @@ Use a 0.5–24 second WAV under 24 MiB. Loops are stored as mono 32 kHz PCM16. P
 
 **Idea Signal** sends ideas to Beat Lab or Lyrics Lab. **Music School** has seven offline topics at three levels. **Lyrics Lab** lets you write and save a text draft. **Plugin Forge** offers build guides for sounds and effects. **Producer Chat** answers production questions using the selected model.
 
-Online features are optional. Open **AI settings**, choose a provider, enter its key if required and select a text model. OpenRouter generation needs Structured Outputs support. Test Connection checks basic chat only. Requests may incur provider charges. Use only a trusted custom endpoint. Your selected provider receives your prompt and relevant settings. Chat includes up to five previous exchanges and the new message. Credentials, chat and lyric drafts are excluded from project saves. Copy or save lyrics before closing the session.
+Online features are optional. Open **AI settings**, choose a provider, enter its key if required and select a text model. OpenRouter generation needs Structured Outputs support. Test Connection checks basic chat only. Requests may incur provider charges. Use only a trusted custom endpoint. Your selected provider receives your prompt and relevant settings. Chat includes up to two previous exchanges and the new message within 4,000 characters. Credentials, chat and lyric drafts are excluded from project saves. Copy or save lyrics before closing the session.
 
 ## Development
 
-Run `npm test` with Node.js 22 or newer. No npm dependencies are required. The standalone app lives in `public/` with `server.mjs` and `ai-client.mjs`. See [the native build guide](native-plugin/instrument/README.md) to rebuild the included Windows bundle and refresh its embedded Studio files.
+Run `npm test` with Node.js 22 or newer. No npm dependencies are required. The standalone app lives in `public/` with `server.mjs`, `budget.mjs` and `ai-client.mjs`. See [the native build guide](native-plugin/instrument/README.md) to rebuild the included Windows bundle and refresh its embedded Studio files.
 
 This is an independent project. See [third-party notices](THIRD-PARTY-NOTICES.txt) for bundled components.

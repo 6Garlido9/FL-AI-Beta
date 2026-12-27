@@ -93,12 +93,13 @@ test('OpenRouter auto requests strict outputs only for structured work and never
   const sent = requests[0];
   assert.equal(sent.model, 'openrouter/auto');
   assert.deepEqual(sent.response_format, { type: 'json_schema', json_schema: { name: format.name, strict: true, schema } });
-  assert.deepEqual(sent.provider, { require_parameters: true });
+  assert.deepEqual(sent.provider, { require_parameters: true, allow_fallbacks: false, max_price: { prompt: 1, completion: 4, request: 0 } });
   assert.deepEqual(sent.plugins, [{ id: 'response-healing' }]);
   assert.equal(sent.stream, false);
   content = 'OK';
   assert.equal(await complete(client, payload), 'OK');
-  for (const field of ['response_format', 'provider', 'plugins']) assert.ok(!(field in requests[1]));
+  for (const field of ['response_format', 'plugins']) assert.ok(!(field in requests[1]));
+  assert.deepEqual(requests[1].provider.max_price, sent.provider.max_price);
   content = '{"pitch":128}';
   await assert.rejects(run, /invalid fields/);
   content = key;
@@ -120,4 +121,28 @@ test('provider reply limits cover both advertised and streamed bytes without quo
   await assert.rejects(check, error => /too large/.test(error.message) && !error.message.includes(key));
   reply = Response.json(null);
   await assert.rejects(check, /unexpected response format/);
+});
+
+test('connection tests stay short and OpenRouter zero pricing applies even to chat', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    calls.push(JSON.parse(init.body));
+    return Response.json({ choices: [{ message: { content: 'OK' } }] });
+  });
+  await testConnection({ ...settings, provider: 'openrouter', routerRate: 'free' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].max_tokens,32);
+  assert.deepEqual(calls[0].provider.max_price,{prompt:0, completion:0, request:0});
+  assert.equal(calls[0].provider.allow_fallbacks,false);
+});
+
+test('connection failures are counted once and oversized input is stopped before reservation', async t => {
+  let sends=0, reservations=0;
+  t.mock.method(globalThis,'fetch',async () => { sends++; throw new Error('test'); });
+  const client=connection({ ...settings, beforeSend: () => reservations++ });
+  await assert.rejects(complete(client,{...payload,instructions:'x'.repeat(25000)}),/too large/);
+  assert.equal(reservations,0);
+  await assert.rejects(complete(client,payload),/Cannot reach/);
+  assert.equal(sends,1);
+  assert.equal(reservations,1);
 });

@@ -7,7 +7,7 @@ mkdirSync(root);
 for (const name of ['Start Beat Buddy.command', 'READ ME.txt']) cpSync(join('mac',name), join(root,name));
 const studio = join(root, 'Studio');
 mkdirSync(studio);
-for (const path of ['public','package.json','server.mjs','ai-client.mjs']) cpSync(path,join(studio,path),{recursive:true});
+for (const path of ['public','package.json','server.mjs','ai-client.mjs','budget.mjs']) cpSync(path,join(studio,path),{recursive:true});
 const html = join(studio,'public/index.html');
 writeFileSync(html,readFileSync(html,'utf8').replace('<body>', '<body>\n  <div class="mac-beta" role="note">THIS IS IN BETA AND VERY LIKELY BROKEN</div>'));
 const css = join(studio,'public/sleeve.css');

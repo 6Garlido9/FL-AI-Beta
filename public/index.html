@@ -14,7 +14,7 @@
     <header class="topbar">
       <div class="wordmark"><span aria-hidden="true">✹</span> Beat Buddy <small>by Garlido</small></div>
       <div class="topbar-right">
-        <span class="privacy-pill"><span class="privacy-dot"></span>v1.1.1</span>
+        <span class="privacy-pill"><span class="privacy-dot"></span>v1.1.2</span>
         <button class="text-button" type="button" id="ai-settings">AI settings</button>
       </div>
     </header>
@@ -146,8 +146,27 @@
             </div>
           </details>
           <details class="tuning" id="ai-options"><summary>Optional AI settings</summary>
+          <section class="credit-guard" aria-labelledby="usage-title">
+            <strong id="usage-title">Daily AI limit</strong>
+            <output id="usage-count" aria-live="polite">Checking local usage…</output>
+            <progress id="usage-meter" max="10" value="0" aria-label="Provider requests used today"></progress>
+            <label for="usage-limit">Provider requests per day</label>
+            <select id="usage-limit" disabled></select>
+            <p>Shared by your Studio windows and plug-ins on this computer. Resets at 00:00 UTC. Model lists, tests and failed sends count too.</p>
+            <label class="confirm-cost"><input type="checkbox" id="ask-cost" checked> Ask before each send</label>
+            <p>Offline tools use zero credits. For a money limit, set a spending cap with your provider.</p>
+          </section>
           <label class="field-label" for="provider">AI provider · optional for offline sketches</label>
           <select id="provider" autocomplete="off"></select>
+          <div id="router-options" hidden>
+            <label for="router-rate" class="field-label">OpenRouter rate limit · USD per million tokens</label>
+            <select id="router-rate">
+              <option value="free">Zero listed token prices only</option>
+              <option value="economy" selected>Economy · $1 input / $4 output</option>
+              <option value="standard">Standard · $3 input / $12 output</option>
+            </select>
+            <p class="field-help">No fixed request fee or fallback routes. A model may be unavailable at this rate. Extra services can cost more.</p>
+          </div>
           <div id="custom-endpoint" hidden>
             <label class="field-label" for="base-url">API base URL</label>
             <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1">
@@ -414,7 +433,7 @@
         </div>
       </section>
 
-      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.1.1 · Garlido</span></footer>
+      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.1.2 · Garlido</span></footer>
     </main>
   </div>
 </body>

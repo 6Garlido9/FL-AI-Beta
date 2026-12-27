@@ -1,3 +1,5 @@
+import { makeBudget, BudgetError } from './budget.mjs';
+import { requestPlan } from './public/providers.mjs';
 import { randomBytes } from 'node:crypto';
 import { connection, complete, listModels, testConnection } from './ai-client.mjs';
 import { createServer } from 'node:http';
@@ -14,6 +16,8 @@ const port = process.argv.includes('--instrument') || process.env.PORT === '0' ?
 // Per-process browser request marker. Local clients can fetch the page too.
 const studioSession = randomBytes(32).toString('hex');
 let activeRequests = 0;
+const budget = makeBudget();
+let sending = false;
 const maxRequestBytes = 128 * 1024;
 const allowedRoles = new Set(['melody', 'chords', 'bass', 'drums', 'arp', 'pad']);
 const stockPlugins = [
@@ -309,7 +313,7 @@ async function generate(body) {
   const payload = {
     model,
     store: false,
-    max_output_tokens: 5000,
+    max_output_tokens: requestPlan('generate', settings).tokens,
     instructions: [
       'You are Beat Buddy, a practical, encouraging music-production assistant for beginners.',
       'Create original MIDI arrangements for a DAW. Return concise production advice in summary and a useful chord progression.',
@@ -317,7 +321,7 @@ async function generate(body) {
       `Use ${settings.bars} bars of 4/4 at ${settings.bpm} BPM in ${settings.key} ${settings.scale}.`,
       `Target ${settings.swing}% swing. Use quarter-note beat positions starting at 0; every note must end within ${settings.bars * 4} beats.`,
       'For drums use General MIDI pitches: kick 36, snare 38, closed hi-hat 42, open hi-hat 46, clap 39, low tom 45.',
-      'Use compact JSON with at most 140 notes total across all tracks. Omit input settings from the result.',
+      `Use compact JSON with at most ${requestPlan('generate', settings).notes} notes total across all tracks. Omit input settings from the result.`,
       'Keep parts musically useful, varied, and editable. Return short track names and no lyrics.'
     ].join(' '),
     input: [{
@@ -410,7 +414,7 @@ async function recommend(body) {
   const payload = {
     model,
     store: false,
-    max_output_tokens: 3000,
+    max_output_tokens: requestPlan('coach', body).tokens,
     instructions: [
       'You are Beat Buddy, a practical FL Studio production coach for beginners.',
       'Recommend one usable project tempo, a narrow BPM range, and starting swing for the described style and mood.',
@@ -442,7 +446,7 @@ async function structuredAssistant(body, config) {
   const payload = {
     model,
     store: false,
-    max_output_tokens: config.maxOutputTokens ?? 3000,
+    max_output_tokens: config.maxOutputTokens,
     instructions: config.instructions,
     input: [{ role: 'user', content: JSON.stringify(config.input) }],
     text: {
@@ -467,7 +471,7 @@ async function generateIdeas(body) {
   const energy = String(body.energy ?? 'Mid energy').slice(0, 60);
   const vocal = String(body.vocal ?? 'Any').slice(0, 60);
   const value = await structuredAssistant(body, {
-    name: 'beat_buddy_idea_directions', schema: ideasSchema, maxOutputTokens: 2500,
+    name: 'beat_buddy_idea_directions', schema: ideasSchema, maxOutputTokens: requestPlan('ideas').tokens,
     instructions: 'You are a practical music co-writer. Create three distinct, usable, original music directions from the user’s mood or scene. Keep descriptions concise. Suggest BPM, key, groove, sound palette, a lyric seed, and arrangement direction. Use genre and musical traits only; do not imitate a named artist or existing song.',
     input: { scene: prompt, energy, vocal }
   });
@@ -489,7 +493,7 @@ async function generateLesson(body) {
   if (!topic || topic.length > 120) throw new Error('Choose a music topic to learn.');
   const level = String(body.level ?? 'Beginner').slice(0, 30);
   const value = await structuredAssistant(body, {
-    name: 'beat_buddy_music_lesson', schema: lessonSchema, maxOutputTokens: 2200,
+    name: 'beat_buddy_music_lesson', schema: lessonSchema, maxOutputTokens: requestPlan('learn').tokens,
     instructions: 'You are a patient music teacher and FL Studio coach. Teach one practical music-production concept at the learner’s level. Use plain language, short numbered actions that can be tried in a DAW, and a small exercise. Include a self-check question and its answer. Avoid jargon or explain it briefly.',
     input: { topic, level }
   });
@@ -512,7 +516,7 @@ async function generateLyrics(body) {
   const language = String(body.language ?? 'English').trim().slice(0, 60) || 'English';
   const structure = String(body.structure ?? 'Hook + 2 verses').slice(0, 60);
   const value = await structuredAssistant(body, {
-    name: 'beat_buddy_original_lyrics', schema: lyricsSchema, maxOutputTokens: 3500,
+    name: 'beat_buddy_original_lyrics', schema: lyricsSchema, maxOutputTokens: requestPlan('lyrics', body).tokens,
     instructions: 'You are a songwriting partner. Write fresh, original lyrics from the user’s own theme, mood, genre, language, and requested structure. Do not copy or continue existing lyrics, and do not imitate a named artist. Make lines singable, use concrete images, avoid clichés when possible, and leave room for the user to personalize. Return short line arrays. Use empty arrays for sections not requested.',
     input: { theme, style, mood, language, structure }
   });
@@ -532,7 +536,7 @@ async function forgePlugin(body) {
   const kind = String(body.kind ?? 'Instrument / synth').slice(0, 60);
   const use = String(body.use ?? 'Lead').slice(0, 60);
   const value = await structuredAssistant(body, {
-    name: 'beat_buddy_plugin_blueprint', schema: pluginSchema, maxOutputTokens: 2600,
+    name: 'beat_buddy_plugin_blueprint', schema: pluginSchema, maxOutputTokens: requestPlan('plugin').tokens,
     instructions: `You are a sound designer who teaches FL Studio users how to build a plug-in concept from stock tools. Make a practical, original blueprint for the requested ${kind} used for ${use}. Choose stock plug-ins only from this list: ${stockPlugins.join(', ')}. Give a clear control panel idea, signal order, and steps a user can follow. Never claim a binary plug-in was created, compiled, or installed; this output is a design blueprint, not a VST.`,
     input: { soundBrief: brief, pluginType: kind, use }
   });
@@ -559,7 +563,7 @@ async function chatWithProducer(body) {
   const { model } = client;
   if (!Array.isArray(body.messages)) throw new Error('Write a message to start the producer chat.');
 
-  const messages = body.messages.slice(-12).map(item => {
+  const messages = body.messages.slice(-5).map(item => {
     const role = item?.role === 'assistant' ? 'assistant' : item?.role === 'user' ? 'user' : '';
     const content = String(item?.content ?? '').trim();
     if (!role || !content || content.length > (role === 'assistant' ? 6000 : 1600)) return null;
@@ -570,6 +574,11 @@ async function chatWithProducer(body) {
     throw new Error('Send a message to start or continue the chat.');
   }
 
+  // Keep the latest question intact. Drop complete older turns first.
+  while (messages.length > 1 && messages.reduce((sum, m) => sum + m.content.length, 0) > 4000) {
+    messages.shift();
+    while (messages[0]?.role === 'assistant') messages.shift();
+  }
   const bpmValue = Number(body.context?.bpm);
   const bpm = Number.isFinite(bpmValue) ? Math.min(240, Math.max(40, Math.round(bpmValue))) : 120;
   const key = String(body.context?.key ?? 'C').slice(0, 4);
@@ -579,7 +588,7 @@ async function chatWithProducer(body) {
     store: false,
     instructions: 'You are Beat Buddy, a friendly, sharp studio-side co-pilot. Speak directly and naturally, like a helpful producer chatting in the studio. Help with beatmaking, BPM, drum grooves, chords, arranging, sound selection, mixing basics, original lyric ideas, and concrete FL Studio steps. Be encouraging without empty praise. Give actionable answers with examples; keep simple questions concise and explain beginner concepts in plain language. The current Beat Lab settings are ' + bpm + ' BPM, ' + key + ' ' + scale + '; treat them as useful context, not as the user’s entire FL Studio project. You cannot see, hear, or control FL Studio or the user’s project. Never claim that you read project audio, changed FL Studio, or created/installed a compiled plug-in. For lyric requests, create original material and do not imitate a named artist; describe broad musical traits instead.',
     input: messages.map(item => ({ role: item.role, content: item.content })),
-    max_output_tokens: 1000
+    max_output_tokens: requestPlan('chat').tokens
   });
   return { reply: reply.slice(0, 6000) };
 }
@@ -657,7 +666,7 @@ const server = createServer({
     sendJson(response, 400, { error: 'Invalid local request.' });
     return;
   }
-  const assistantRoutes = ['/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
+  const assistantRoutes = ['/api/budget', '/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
   if (request.method === 'POST' && assistantRoutes.includes(url.pathname)) {
     if (!allowedOrigins.has(request.headers.origin) || request.headers.origin !== 'http://' + host) {
       sendJson(response, 403, { error: 'Request origin was rejected.' });
@@ -682,9 +691,21 @@ const server = createServer({
       return;
     }
     activeRequests++;
+    let reserved = false;
     try {
       const body = await readJsonBody(request);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected a JSON object.');
+      if (url.pathname === '/api/budget') {
+        const usage = Object.hasOwn(body, 'limit') ? budget.setLimit(body.limit) : budget.status();
+        sendJson(response, 200, usage);
+        return;
+      }
+      Object.defineProperty(body, 'beforeSend', { value: () => {
+        if (sending || reserved) throw new BudgetError('A provider request is already in progress. Wait for it to finish.');
+        if (response.destroyed || request.aborted) throw new BudgetError('Request cancelled.');
+        budget.reserve();
+        sending = reserved = true;
+      } });
       if (url.pathname === '/api/models') {
         sendJson(response, 200, await listModels(body));
       } else if (url.pathname === '/api/test') {
@@ -709,8 +730,9 @@ const server = createServer({
     } catch (error) {
       const message = error instanceof TypeError || error instanceof RangeError ?
         'Check the request and model format.' : error?.message || 'The request could not be completed.';
-      sendJson(response, error?.status === 413 ? 413 : 400, { error: message });
+      sendJson(response, error instanceof BudgetError ? 429 : error?.status === 413 ? 413 : 400, { error: message });
     } finally {
+      if (reserved) sending = false;
       activeRequests--;
     }
     return;

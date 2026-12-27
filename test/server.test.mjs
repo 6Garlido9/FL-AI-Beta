@@ -5,12 +5,18 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
 let server, origin, session;
+const testHome = mkdtempSync(join(tmpdir(), 'beat-usage-'));
 
 before(async () => {
   server = spawn(process.execPath, ['server.mjs', '--no-browser'], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, HOME: testHome, USERPROFILE: testHome, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],
     windowsHide: true
   });
@@ -93,8 +99,11 @@ test('a keyless custom server supports model discovery, testing and all seven to
     if (schema.type === 'string') return schema.enum?.[0] ?? 'Test';
     return schema.minimum ?? 1;
   }
-  let received;
+  let received, calls = 0;
+  const status = async (input = {}) => (await post('budget', JSON.stringify(input))).json();
+  assert.equal((await status()).used, 0);
   const fake = createServer(async (req, res) => {
+    calls++;
     res.setHeader('content-type', 'application/json');
     if (req.headers.authorization) return res.writeHead(401).end('{}');
     if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'local:8b' }] }));
@@ -119,18 +128,35 @@ test('a keyless custom server supports model discovery, testing and all seven to
     learn: [{ topic: 'Tempo' }, 'lesson'], lyrics: [{ theme: 'Winter' }, 'lyrics'],
     plugin: [{ brief: 'Bass' }, 'blueprint'], chat: [{ messages: [{ role: 'user', content: 'Help' }] }, 'reply']
   };
+  assert.equal((await status({limit:0})).limit,0);
+  assert.equal((await post('test',JSON.stringify(config))).status,429);
+  assert.equal(calls,0);
+  await status({limit:10});
   for (const [route, [body, field]] of Object.entries(cases)) {
+    if (calls) await wait(2020);
     const response = await post(route, JSON.stringify({ ...config, ...body }));
     const data = await response.json();
     assert.equal(response.status, 200, route + ' ' + data.error);
     assert.ok(data[field], route);
+    if (route === 'models') {
+      assert.equal((await post('test', JSON.stringify(config))).status,429);
+      assert.equal(calls,1);
+    }
   }
   const messages = [{ role: 'user', content: 'Start' }, { role: 'assistant', content: 'x'.repeat(2200) }, { role: 'user', content: 'Continue' }];
+  await wait(2020);
   const followup = await post('chat', JSON.stringify({ ...config, messages }));
   assert.equal(followup.status, 200);
   assert.deepEqual(received.slice(1), messages);
+  assert.equal((await status()).used,10);
+  assert.equal((await post('test',JSON.stringify(config))).status,429);
+  assert.equal(calls,10);
+  await status({limit:20});
+  await wait(2020);
   const instrumental = await post('ideas', JSON.stringify({ ...config, prompt: 'Rain', vocal: 'Instrumental' }));
   assert.equal((await instrumental.json()).ideas[0].lyricSeed, '');
+  assert.equal((await status()).used,11);
+  assert.equal(calls,11);
 });
 
 test('only same-origin Studio sessions submit JSON objects and HTML stays private', async () => {
