@@ -61,6 +61,11 @@ export function initPacks(context, apply, download) {
       const token = ++revision;
       select.value = select.dataset.last || '';
       try {
+        if (choice && choice !== 'stored' && /break|loop|bpm/i.test(files[Number(choice)].name)) {
+          el('break-file').value = choice;
+          el('break-file').dispatchEvent(new Event('change'));
+          throw new Error('Use Sync to beat for a whole break or assign a slice below. A pad would retrigger the entire file.');
+        }
         const data = choice === '' ? null : choice === 'stored' ? select.stored : chop(await decode(files[Number(choice)]));
         if (token !== revision) return;
         const next = { ...current };
@@ -87,7 +92,7 @@ export function initPacks(context, apply, download) {
     select.value = 'stored';
   }
   async function importFiles(input) {
-    const list = [...input.files].filter(f => /\.wav$/i.test(f.name));
+    const list = [...input.files].filter(f => /\.(wav|vaw)$/i.test(f.name));
     input.value = '';
     if (!list.length) return status('No WAVs found. Unzip the pack and select its folder.');
     const token = ++revision;
@@ -95,6 +100,7 @@ export function initPacks(context, apply, download) {
     const limited = list.slice(0, 512);
     status('Matching drum names…');
     for (const [i, file] of limited.entries()) {
+      if (/break|loop|bpm/i.test(file.name)) continue;
       const slot = guessSlot(file.name) || guessSlot(file.webkitRelativePath || '');
       if (!slot || chosen[slot] !== undefined) continue;
       try {
@@ -115,6 +121,7 @@ export function initPacks(context, apply, download) {
     source.options[0].text = 'Choose a loop';
     source.value = String(files.findIndex(file => /loop|break|bpm/i.test(file.name)));
     if (!source.value) source.value = files.length === 1 ? '0' : '';
+    source.dispatchEvent(new Event('change'));
     commit(next, files.length + ' WAVs' + (list.length > 512 ? ' (first 512 only)' : '') + ' · ' + Object.keys(chosen).length +
       ' matched. Unmatched pads keep their sound. Pick files below or slice a loop.');
   }
@@ -165,5 +172,10 @@ export function initPacks(context, apply, download) {
     } catch { status('Choose a saved .kit.json file. Your pads are unchanged.'); }
   };
   el('reset-kit').onclick = () => restore();
-  return { restore, get kit() { return encoded; } };
+  return { restore, async readLoop() {
+    const index = el('break-file').value;
+    if (!index) return null;
+    const file = files[Number(index)];
+    return { buffer: await decode(file), name: file.name };
+  }, get kit() { return encoded; } };
 }

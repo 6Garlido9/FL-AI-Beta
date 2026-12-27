@@ -1,6 +1,6 @@
 Third-party component notice
 
-Beat Buddy v1.0.0 uses Steinberg VST3 pluginterfaces and the Microsoft WebView2 loader. The VST3, WebView2 and LLVM license texts are in BeatBuddy.vst3/Contents/Resources. Node.js and the Edge WebView2 Runtime are installed separately.
+Beat Buddy v1.1.0 uses Steinberg VST3 pluginterfaces and the Microsoft WebView2 loader. The VST3, WebView2 and LLVM license texts are in BeatBuddy.vst3/Contents/Resources. Node.js and the Edge WebView2 Runtime are installed separately.
 
 Steinberg interface license
 

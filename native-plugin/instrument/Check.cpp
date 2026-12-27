@@ -125,6 +125,24 @@ int main(int argc,char** argv) {
     CHECK(!local.publish("64 120 1 1 0 1 999 3 1 0\n{}"));
     std::cout<<"PASS factory, instrument, MIDI, stereo 32/64, custom drums, state, host transport, seek and loop"<<std::endl;
     CHECK(!local.publish("4 120 1 0\n{\"kit\":\"z:::::\"}"));
+    std::string wave;
+    for(int i=0;i<16000;i++) wave+=i<8000?"4000":"c000";
+    CHECK(local.publish("4 120 1 0 loop 1 0 1011\n{\"breakAudio\":\"1:"+wave+"\",\"kit\":\"7fff:::::\"}"));
+    context.projectTimeMusic=0;
+    local.run(data,doubles);
+    CHECK(dl[0]>.3 && dr[0]>.3);
+    context.projectTimeMusic=2.1;
+    local.run(data,doubles);
+    CHECK(dl[0]<-.3);
+    context.projectTimeMusic=4;
+    local.run(data,doubles);
+    CHECK(bus.silenceFlags==3);
+    context.tempo=172;
+    context.projectTimeMusic=8;
+    local.run(data,doubles);
+    CHECK(dl[0]>.3);
+    CHECK(!local.publish("4 120 1 0 loop 1 0 1\n{\"breakAudio\":\"1:"+wave+"\",\"sync\":true}"));
+    std::cout<<"PASS break phase, tempo, seek and silent bars"<<std::endl;
     if(argc==3) {
         auto parent=CreateWindowW(L"STATIC",L"Beat Buddy test",WS_OVERLAPPEDWINDOW,0,0,1140,840,nullptr,nullptr,nullptr,nullptr);
         CHECK(parent);

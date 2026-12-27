@@ -586,6 +586,7 @@ async function serveStatic(request, response, pathname) {
     ['/index.html', 'index.html'],
     ['/styles.css', 'styles.css'],
     ['/app.js', 'app.js'],
+    ['/breaks.mjs', 'breaks.mjs'],
     ['/kits.mjs', 'kits.mjs'],
     ['/pack-ui.mjs', 'pack-ui.mjs'],
     ['/sleeve.css', 'sleeve.css'],

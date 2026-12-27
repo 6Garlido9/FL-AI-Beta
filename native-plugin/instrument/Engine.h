@@ -14,9 +14,34 @@ struct Score {
     double bpm = 120;
     std::vector<Note> notes;
     std::array<std::vector<float>,6> kit;
+    std::vector<float> loopAudio;
+    std::string mask;
+    int loopBars = 0;
+    double loopLeft = 0, loopRight = 0;
     bool readKit(const std::string& state, size_t pos) {
+        const std::string loopPrefix = "{\"breakAudio\":\"";
+        if (!state.compare(pos,loopPrefix.size(),loopPrefix)) {
+            pos += loopPrefix.size();
+            if (pos+2 >= state.size()) return false;
+            loopBars = state[pos++]-'0';
+            if ((loopBars!=1 && loopBars!=2 && loopBars!=4 && loopBars!=8) || state[pos++]!=':') return false;
+            while (pos < state.size() && state[pos]!='"') {
+                if (loopAudio.size()>=32000*24 || pos+4>state.size()) return false;
+                int value=0;
+                for(int j=0;j<4;++j) {
+                    char c=state[pos++];
+                    if(c>='0' && c<='9') value=value*16+c-'0';
+                    else if(c>='a' && c<='f') value=value*16+c-'a'+10;
+                    else return false;
+                }
+                loopAudio.push_back((value>=32768?value-65536:value)/32768.f);
+            }
+            if(loopAudio.size()<16000 || pos+2>=state.size() || state[pos+1]!=',') return false;
+            ++pos; // Optional kit starts after the comma instead of an opening brace.
+        }
+        if (pos>=state.size()) return false;
         const std::string prefix = "{\"kit\":\"";
-        if (state.compare(pos, prefix.size(), prefix)) return true; // pre-1.0 or built-in kit
+        if (state.compare(pos+1, prefix.size()-1, prefix, 1, prefix.size()-1)) return true; // pre-1.0 or built-in kit
         pos += prefix.size();
         for (size_t i=0; i<kit.size(); ++i) {
             char end = i+1 == kit.size() ? '"' : ':';
@@ -138,6 +163,15 @@ public:
                     n.level>=0 && n.level<=2 && std::abs(n.pan)<=1)) return false;
                 score->notes.push_back(n);
             }
+            if (score->loopBars) {
+                std::string tag;
+                double gain, pan;
+                if (!(input>>tag>>gain>>pan>>score->mask) || tag!="loop" || !(gain>=0 && gain<=2) ||
+                    !(std::abs(pan)<=1) || score->mask.size()!=size_t(score->bars) ||
+                    score->mask.find_first_not_of("01")!=std::string::npos) return false;
+                score->loopLeft=gain*std::cos((pan+1)*tau/8);
+                score->loopRight=gain*std::sin((pan+1)*tau/8);
+            }
             std::sort(score->notes.begin(),score->notes.end(),[](auto& a,auto& b){return a.start<b.start;});
         }
         delete retired.exchange(nullptr);
@@ -192,14 +226,21 @@ public:
         bool have=nextEvent(), audible=false;
         for(int i=0;i<data.numSamples;++i) {
             while(have && event.sampleOffset<=i) { midi(event); have=nextEvent(); }
+            double l=0,r=0;
             if (sync) {
+                if(current->loopBars && current->mask[size_t(local/4)]=='1') {
+                    const auto& wav=current->loopAudio;
+                    const double frame=std::fmod(local/4,current->loopBars)*wav.size()/current->loopBars;
+                    const size_t j=std::min(size_t(frame),wav.size()-1);
+                    const double x=wav[j]+(wav[j+1==wav.size()?0:j+1]-wav[j])*(frame-j);
+                    l=x*current->loopLeft; r=x*current->loopRight;
+                }
                 while(it!=notes.end() && it->start<local+inc-1e-8) {
                     start(*it,it->length*60/bpm); ++it;
                 }
                 local+=inc;
                 if (local>=loop-1e-8) { local-=loop; it=notes.begin(); }
             }
-            double l=0,r=0;
             for(auto& v:voices) if(v.active) {
                 const double x=render(v);
                 l+=x*v.left; r+=x*v.right;

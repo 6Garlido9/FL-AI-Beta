@@ -1,8 +1,8 @@
-# Beat Buddy 1.0.0
+# Beat Buddy 1.1.0
 
 A Windows VST3 instrument and standalone beat maker by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Download Beat Buddy 1.0.0 for Windows x64](https://github.com/6Garlido9/FL-AI/archive/refs/tags/v1.0.0.zip)
+[Download Beat Buddy 1.1.0 for Windows x64](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.0/Beat-Buddy-v1.1.0.zip)
 
 ## Start here
 
@@ -13,11 +13,20 @@ A Windows VST3 instrument and standalone beat maker by [Garlido](https://garlido
 
 ## Bring your own drums
 
-Open **My drum kit → Add folder** or **Add WAVs**. Unzip packs first. Beat Buddy looks at up to 512 WAV files and matches recognizable file or folder names to kick, snare, clap, closed hat, open hat and tom. Pick another file from any pad and use its play button to audition it. Unmatched pads keep their previous sounds. Use **Restore built-in drums** before switching packs if you want a fresh start.
+Open **Drum kit & breaks → Add folder** or **Add WAVs**. Unzip packs first. Beat Buddy looks at up to 512 WAV files and matches recognizable file or folder names to kick, snare, clap, closed hat, open hat and tom. Pick another file from any pad and use its play button to audition it. Unmatched pads keep their previous sounds. Use **Restore built-in drums** before switching packs if you want a fresh start.
 
-For a drum break, open **Cut hits from a drum loop**. Pick a loop and try 16 equal slices per bar. Listen to different slice numbers and assign the hits you like. Slicing uses a fixed grid, so trim any silence at the start of the loop first. Each file can be up to 24 MiB. Each selected hit or slice can be up to three seconds.
+For individual hits from a break, open **Cut hits from a drum loop**. Pick a loop and try 16 equal slices per bar. Listen to different slice numbers and assign the hits you like. Slicing uses a fixed grid, so trim any silence at the start of the loop first. Each file can be up to 24 MiB. Each selected hit or slice can be up to three seconds.
 
 **Save kit** writes a reusable `.kit.json`. **Save project** and VST3 state include the six active drum sounds as mono 44.1 kHz PCM16 where customized. The folder itself stays local. Reopen it to browse unassigned samples again. Save a project before closing the standalone window. Only share exported kits or projects if you want to share the embedded sounds too.
+
+## Sync a drum break
+
+1. Open **Drum kit & breaks → Add WAVs** and select a trimmed 4/4 break starting on the downbeat. Pick the WAV under **Play a whole break**. Check the original length (1, 2, 4 or 8 bars). A 2.91-second break at 165 BPM is two bars. The estimate uses filename hints and duration, so correct it if the tempo looks doubled or halved.
+2. **Sync to beat** fits the break to the current beat, adding a drum lane if needed. The drum mixer controls the loop. Each bar with drum notes plays the break once at the corresponding position. Clear a bar to mute it or choose **Use drum notes instead** to return to individual hits. A synced loop replaces programmed drum audio. MIDI still exports the notes.
+3. **Build song around break** creates a fresh arrangement using the selected key, scale and style. The bass follows detected accents on a sixteenth-note grid. Pick 16, 32 or 64 bars. FL Studio supplies the tempo when synced. Otherwise type your own tempo or use the loop’s estimated tempo.
+4. Save the project to keep the loop. The standalone kit export contains individual hits only. WAV export includes the audible loop.
+
+Use a 0.5–24 second WAV under 24 MiB. Loops are stored as mono 32 kHz PCM16. Playback speed and pitch change together. Trim silence before importing. Very dense projects with long custom sounds can exceed the 8 MiB host state limit, so save a separate project file if warned.
 
 ## Finish a track
 

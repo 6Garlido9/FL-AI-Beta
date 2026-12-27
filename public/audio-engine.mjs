@@ -1,3 +1,4 @@
+import { mixBreak } from './breaks.mjs';
 // Render one-shots once per kit, then mix at sample offsets for stable timing.
 const tau = Math.PI * 2;
 const { sin, exp, tanh } = Math;
@@ -84,6 +85,10 @@ export function renderPreview(project, rate, samples = {}, destination) {
   const cache = new Map();
   for (const track of project.tracks) {
     const drums = track.role === 'drums';
+    if (drums && samples.breakLoop) {
+      mixBreak(mix, samples.breakLoop, beat, track, project.bars, project.firstBar);
+      continue;
+    }
     const notes = [...track.notes].sort((a, b) => a.startBeat - b.startBeat);
     let nextHat = mix.length;
     for (let n = notes.length - 1; n >= 0; n--) {

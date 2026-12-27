@@ -46,7 +46,7 @@ function intensity(role, section, progress, note, foundation) {
   }
 }
 
-export function arrangeSong(pattern, form, bars) {
+export function arrangeSong(pattern, form, bars, synced = false) {
   const sections = sectionsFor(form, bars);
   if (pattern.bars > 8) throw new Error('Start with a pattern of up to eight bars.');
   const foundation = ['chords', 'pad', 'melody', 'arp', 'bass', 'drums'].find(role =>
@@ -64,7 +64,7 @@ export function arrangeSong(pattern, form, bars) {
     if (!anchor.notes.some(note => note.startBeat >= offset && note.startBeat < offset + length)) {
       offset = Math.min(phrase - length, Math.floor(anchor.notes[0].startBeat / 4) * 4);
     }
-    offsets.set(section, offset);
+    offsets.set(section, synced ? (section.start * 4) % phrase : offset);
   }
   const tracks = pattern.tracks.map(part => {
     const notes = [];
@@ -75,14 +75,15 @@ export function arrangeSong(pattern, form, bars) {
         for (const note of part.notes) {
           const local = offset + note.startBeat;
           if (local < 0 || local >= length) continue;
-          const amount = intensity(part.role, section, local / length, note, part.role === foundation);
+          const amount = synced && part.role === 'drums' && section.name === 'Intro' ? .7
+            : intensity(part.role, section, local / length, note, part.role === foundation);
           if (!amount) continue;
           notes.push({ ...note, startBeat: start + local,
             durationBeats: Math.min(note.durationBeats, length - local),
             velocity: Math.max(1, Math.min(127, Math.round(note.velocity * amount))) });
         }
       }
-      if (part.role === 'drums' && part.notes.length && ['Build', 'Verse', 'Break'].includes(section.name)) {
+      if (!synced && part.role === 'drums' && part.notes.length && ['Build', 'Verse', 'Break'].includes(section.name)) {
         const count = section.name === 'Build' ? 8 : 3;
         for (let i = 0; i < count; i++) {
           const startBeat = start + length - (count - i) / count;

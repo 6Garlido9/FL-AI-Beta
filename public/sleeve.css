@@ -116,3 +116,10 @@ button:focus-visible,summary:focus-visible,.panel :is(input,select,textarea):foc
 .panel .edit-tools label {flex-wrap:wrap}
 .panel .field-help,.summary-text {overflow-wrap:anywhere}
 @media(min-width:861px) { .studio-grid {grid-template-columns:minmax(320px,32%) minmax(0,1fr)} }
+.break-box { border:1px solid #79988f; border-radius:10px; padding:12px; margin:14px 0 }
+.break-box strong { font: bold 19px Georgia; color:var(--mint) }
+.break-box p {margin:8px 0; overflow-wrap:anywhere}
+.break-box .slice-row label {flex:1}
+#kit-panel #break-build {background:var(--mint);color:var(--ink)}
+#break-status {color:var(--mint)}
+#break-banner {color:#b4edcb;font-size:13px;border-left:3px solid #b4edcb;padding:5px 10px;margin-top:12px}

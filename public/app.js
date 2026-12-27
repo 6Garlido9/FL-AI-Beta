@@ -1,3 +1,4 @@
+import { guessBars, prepareBreak, restoreBreak, followBreak, addBreakLane } from './breaks.mjs';
 import { initPacks } from './pack-ui.mjs';
 import { ideaKey, shapeIdea, practice, lyricText } from './workshops.mjs';
 import { createEditor, mixerLevels } from './editor.mjs';
@@ -35,6 +36,7 @@ let project = null;
 let audioContext = null;
 let playing = null;
 let samples = {};
+let activeBreak = null;
 const locks = new Set();
 for (const [id, style] of Object.entries(styles)) byId('genre').add(new Option(style.name, id));
 let recommendation = null;
@@ -180,9 +182,14 @@ function createOfflineSketch(reroll = false) {
     request.bpm = 165;
     ui.bpm.value = 165;
   }
+  if (activeBreak && request.trackTypes.includes('drums') && request.bars < activeBreak.bars) {
+    byId('beat-tuning').open = true;
+    return setStatus('Choose a pattern at least as long as your synced break.', 'error');
+  }
   request.seed = reroll ? '' : byId('seed').value;
   try {
     project = makeOfflineSketch(request, project, [...locks]);
+    if (activeBreak && !locks.size && request.trackTypes.includes('drums')) followBreak(project, activeBreak);
   } catch (error) {
     setStatus(error.message, 'error');
     return;
@@ -229,6 +236,7 @@ async function generateArrangement() {
     if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
     locks.clear();
     project = result.arrangement;
+    activeBreak = null;
     renderProject(project);
     const count = project.tracks.reduce((sum, track) => sum + track.notes.length, 0);
     setStatus(`Ready · ${count} notes across ${project.tracks.length} tracks. Export MIDI or preview it.`, 'ready');
@@ -1010,6 +1018,7 @@ byId('blank-project').onclick = () => {
   const settings = selectedRequest();
   if (!settings.trackTypes.length) return setStatus('Select at least one track first.', 'error');
   project = makeOfflineSketch({ ...settings, genre: byId('genre').value });
+  activeBreak = null;
   project.title = 'Untitled beat';
   project.summary = 'Choose a lane and draw notes or tap drum steps.';
   project.chordProgression = [];
@@ -1063,7 +1072,7 @@ function renderBuilder() {
 byId('song-length').onchange = songTime;
 byId('build-song').onclick = () => {
   try {
-    const song = arrangeSong(project, byId('song-form').value, +byId('song-length').value);
+    const song = arrangeSong(project, byId('song-form').value, +byId('song-length').value, !!activeBreak);
     pattern = project;
     project = song;
     locks.clear();
@@ -1090,7 +1099,7 @@ async function exportWav() {
   try {
     const snapshot = structuredClone(project);
     const rate = getAudioContext().sampleRate;
-    const blob = await renderWav(snapshot, rate, { ...samples }, message => setStatus(message, 'loading'));
+    const blob = await renderWav(snapshot, rate, playbackSamples(), message => setStatus(message, 'loading'));
     const title = snapshot.title.replace(/[^a-z0-9 _-]/gi, '').trim().replace(/\s+/g, '-') || 'Beat-Buddy';
     downloadBlob(blob, title + '.wav');
     setStatus('Stereo WAV exported · ' + rate + ' Hz · 16-bit · ' + snapshot.bars + ' bars.');
@@ -1105,6 +1114,8 @@ async function exportWav() {
 byId('export-wav').onclick = exportWav;
 
 function renderProject(value, editing = false) {
+  if (activeBreak && !value.tracks.some(t => t.role === 'drums')) activeBreak = null;
+  updateBreakLabel();
   if (!editing) stopPreview();
   if (!editing) renderBuilder();
   byId('reroll').disabled = !value.genre || !!value.sections;
@@ -1137,7 +1148,7 @@ function renderProject(value, editing = false) {
     const name = document.createElement('div');
     name.className = 'track-name';
     const strong = document.createElement('strong');
-    strong.textContent = track.name || roleLabels[track.role] || 'Track';
+    strong.textContent = activeBreak && track.role === 'drums' ? 'Break loop' : track.name || roleLabels[track.role] || 'Track';
     const role = document.createElement('span');
     role.textContent = roleLabels[track.role] || track.role;
     name.append(strong, role);
@@ -1260,7 +1271,7 @@ function setMix() {
 }
 
 function trackSource(part) {
-  const source = makeSource(audioContext, range ? { ...project, bars: range.bars } : project, sectionTrack(part, range), samples);
+  const source = makeSource(audioContext, range ? { ...project, bars: range.bars, firstBar: range.start } : project, sectionTrack(part, range), playbackSamples());
   source.loop = byId('loop').checked;
   return source;
 }
@@ -1337,6 +1348,102 @@ const packs = initPacks(getAudioContext, next => {
 document.querySelectorAll('[data-pick]').forEach(button => {
   button.onclick = () => byId(button.dataset.pick).click();
 });
+let candidate = null, selection = 0;
+const breakInfo = byId('break-info');
+const breakBars = byId('break-bars');
+function describeLoop() {
+  if (!candidate) return;
+  const sourceBpm = Number(breakBars.value) * 240 / candidate.buffer.duration;
+  const target = project?.bpm || Number(ui.bpm.value);
+  breakInfo.textContent = 'Source ≈ ' + sourceBpm.toFixed(1) + ' BPM · Beat ' + target + ' BPM. ' +
+    (sourceBpm < 60 || sourceBpm > 220 ? 'Double-check the loop length. ' : '') +
+    'Sync changes speed and pitch. New songs use ' + (host && byId('host-sync').checked ? 'host tempo.' :
+      tempoEdited ? 'your tempo.' : 'the loop tempo unless you type a tempo.');
+}
+byId('break-file').onchange = async () => {
+  const request = ++selection;
+  candidate = null;
+  byId('break-sync').disabled = byId('break-build').disabled = true;
+  breakInfo.textContent = 'Reading loop…';
+  try {
+    const source = await packs.readLoop();
+    if (request !== selection) return;
+    if (!source) { breakInfo.textContent = 'Choose a loop from your WAVs.'; return; }
+    if (source.buffer.duration < .5 || source.buffer.duration > 24) throw new Error('Choose a loop from 0.5 to 24 seconds.');
+    candidate = source;
+    breakBars.value = guessBars(source.buffer.duration, source.name, project?.bpm || Number(ui.bpm.value));
+    byId('break-sync').disabled = byId('break-build').disabled = false;
+    describeLoop();
+  } catch (error) { if (request === selection) breakInfo.textContent = error.message; }
+};
+breakBars.onchange = describeLoop;
+ui.bpm.addEventListener('change', () => {
+  if (activeBreak && project && ui.bpm.value && ui.bpm.validity.valid && !(host && byId('host-sync').checked)) {
+    stopPreview();
+    project.bpm = Number(ui.bpm.value);
+    if (pattern) pattern.bpm = project.bpm;
+    ui.tempo.textContent = project.bpm + ' BPM';
+    songTime();
+    sendToHost();
+    setStatus('Break and song synced to ' + project.bpm + ' BPM. Press Preview to listen.');
+  }
+  describeLoop();
+});
+
+function useBreak(build) {
+  if (!candidate) return;
+  try {
+    const bars = Number(breakBars.value);
+    const loop = prepareBreak(candidate.buffer, bars);
+    if (build && project && !confirm('Build a new song? This replaces the current arrangement. Cancel and save it first to keep a copy.')) return;
+    if (build || !project) {
+      const request = selectedRequest();
+      request.genre = byId('genre').value;
+      if (request.genre === 'auto' && !request.prompt) request.genre = 'jungle';
+      request.bars = Math.max(request.bars, bars, build ? 4 : 1);
+      request.seed = byId('seed').value;
+      if (!request.trackTypes.includes('drums')) request.trackTypes.push('drums');
+      if (build && !request.trackTypes.includes('bass')) request.trackTypes.push('bass');
+      if (build && !tempoEdited && !(host && byId('host-sync').checked)) {
+        request.bpm = Math.max(40, Math.min(240, Math.round(bars * 240 / candidate.buffer.duration)));
+      }
+      const beat = followBreak(makeOfflineSketch(request), loop);
+      const next = build ? arrangeSong(beat, 'dance', +byId('break-length').value, true) : beat;
+      loadProject({ arrangement: next, pattern: build ? beat : null, kit: packs.kit, breakAudio: loop.text });
+    } else {
+      if (project.bars < bars) throw new Error('This break is longer than your pattern. Build a song to use the whole loop.');
+      addBreakLane(project, loop);
+      const drums = document.querySelector('.track-chip input[value="drums"]');
+      drums.checked = true;
+      drums.closest('.track-chip').classList.add('selected');
+      activeBreak = loop;
+      renderProject(project);
+    }
+    byId('kit-panel').open = true;
+    setStatus(build ? 'Song ready. The bass follows the strongest drum accents. Press Preview.' : 'Break synced. Press Preview to hear it with the other parts.');
+  } catch (error) { byId('break-status').textContent = error.message; }
+}
+byId('break-sync').onclick = () => useBreak(false);
+byId('break-build').onclick = () => useBreak(true);
+byId('break-clear').onclick = () => {
+  activeBreak = null;
+  if (project) renderProject(project);
+  setStatus('Programmed drums restored.');
+};
+
+function updateBreakLabel() {
+  const banner = byId('break-banner');
+  banner.hidden = byId('break-clear').hidden = !activeBreak;
+  banner.textContent = activeBreak ? 'Synced break · ' + activeBreak.bars + ' bar' + (activeBreak.bars === 1 ? '' : 's') +
+    '. The loop plays in bars with drum notes. Empty a bar to silence it. MIDI exports notes only.' : '';
+  byId('break-status').textContent = activeBreak ? 'Synced to the project. Save project to keep this loop.' : '';
+  describeLoop();
+}
+
+function playbackSamples() {
+  return activeBreak ? { ...samples, breakLoop: activeBreak } : samples;
+}
+
 let tempoEdited = false;
 ui.bpm.addEventListener('input', () => { tempoEdited = true; });
 function chooseStyle(id) {
@@ -1344,6 +1451,7 @@ function chooseStyle(id) {
   const tempo = { jungle: 165, dnb: 174, lofi: 78, trap: 140, drill: 142, boom: 92, phonk: 135, house: 124, techno: 132 }[id];
   const followsHost = host && byId('host-sync').checked;
   if (tempo && !followsHost) { ui.bpm.value = tempo; tempoEdited = false; }
+  describeLoop();
   if (tempo) setStatus(followsHost
     ? 'FL Studio controls tempo. For ' + styles[id].name + ', try ' + tempo + ' BPM in FL Studio.'
     : styles[id].name + ' · ' + tempo + ' BPM suggested. Change Tempo or press Make a beat.');
@@ -1375,7 +1483,7 @@ function exportMidi() {
 function saveProject() {
   if (!project) return;
   const safeTitle = project.title.replace(/[^a-z0-9 _-]/gi, '').trim().replace(/\s+/g, '-') || 'Beat-Buddy-project';
-  const data = { app: 'Beat Buddy', formatVersion: 4, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
+  const data = { app: 'Beat Buddy', formatVersion: 5, breakAudio: activeBreak?.text, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${safeTitle}.beatbuddy.json`);
   setStatus('Project saved without your API key.', 'ready');
 }
@@ -1383,9 +1491,13 @@ function saveProject() {
 function loadProject(value) {
     const loaded = sanitiseProject(value);
     const original = loaded.sections && value.pattern ? sanitiseProject(value.pattern) : null;
+    const loop = restoreBreak(value.breakAudio);
+    if (loop && loaded.tracks.filter(t => t.role === 'drums').length !== 1) throw new Error('A synced break needs exactly one drum track.');
     importingProject = true;
     try { packs.restore(value.kit); } finally { importingProject = false; }
     pattern = original && !original.sections ? original : null;
+    activeBreak = loop;
+    if (loop) byId('kit-panel').open = true;
     project = loaded;
     locks.clear();
     byId('genre').value = project.genre || 'auto';
@@ -1483,7 +1595,7 @@ let restoring = false;
 function sendToHost() {
   if (!host || restoring || !project) return;
   try {
-    host.postMessage(hostSnapshot(project, pattern, byId('host-sync').checked, packs.kit));
+    host.postMessage(hostSnapshot(project, pattern, byId('host-sync').checked, packs.kit, activeBreak?.text));
   } catch (error) {
     setStatus(error.message, 'error');
   }
