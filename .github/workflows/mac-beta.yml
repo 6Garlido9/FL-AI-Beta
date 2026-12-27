@@ -7,7 +7,11 @@ permissions:
   contents: read
 jobs:
   package:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +31,7 @@ jobs:
           bash mac/build.sh "$RUNNER_TEMP/package"
       - uses: actions/upload-artifact@v4
         with:
-          name: mac-beta
+          name: mac-beta-${{ matrix.runner }}
           path: ${{ runner.temp }}/package/*.zip
           if-no-files-found: error
           retention-days: 7
