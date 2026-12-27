@@ -7,7 +7,8 @@ import { spawn } from 'node:child_process';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicRoot = join(root, 'public');
 // Keep a stable local port so the in-DAW plug-in can open the companion console.
-const port = Number(process.env.PORT) || 47173;
+// Explicit PORT=0 lets tests use a free port alongside a running companion.
+const port = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 47173;
 const maxRequestBytes = 128 * 1024;
 const allowedRoles = new Set(['melody', 'chords', 'bass', 'drums', 'arp', 'pad']);
 const stockPlugins = [

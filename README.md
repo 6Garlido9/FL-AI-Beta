@@ -52,6 +52,14 @@ Beat Buddy binds its local server to `127.0.0.1`, and its browser page sends req
 
 The API key belongs to the person using the app. API usage is billed separately from ChatGPT subscriptions; see [OpenAI’s billing guide](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). The app uses Structured Outputs to request a predictable MIDI arrangement format; see the [OpenAI documentation](https://platform.openai.com/docs/guides/structured-outputs?api-mode=responses).
 
+## Automated tests
+
+Run `npm test` (or `node --test`) from the project folder with Node.js 22 or newer.
+No install or API key is needed. The tests cover offline sketches, project imports,
+MIDI export and local HTTP requests. They start a temporary server on a free
+loopback port without opening a browser. Live AI responses, browser playback
+and the native plug-in in FL Studio still need separate testing.
+
 ## Distribution notes
 
 This download is a functional beta, not a polished commercial release or `.exe` installer. The included VST3 is installable and opens the companion, but the AI workspaces themselves run in a browser. Plugin Forge creates sound-design blueprints; it does not compile custom synth plug-ins. Customers need Node.js 22+ and their own API key for AI features; offline sketching, MIDI export, quick lessons, idea cards, starter BPM/chain recommendations, and starter plug-in blueprints work without one. The current preview is a guide sound, and FL Studio instruments create the final sound after MIDI import.
