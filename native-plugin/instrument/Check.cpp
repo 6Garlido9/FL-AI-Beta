@@ -1,7 +1,12 @@
 // Standalone VST3 smoke host. No DAW, project files or system installation required.
 #include "Engine.h"
 #include <iostream>
+#ifdef __APPLE__
+#include <dlfcn.h>
+#import <Cocoa/Cocoa.h>
+#else
 #include <objbase.h>
+#endif
 #define CHECK(condition) do { if(!(condition)){std::cerr<<"Failed line "<<__LINE__<<": "<<#condition<<std::endl;return 1;} } while(0)
 struct Stream final:IBStream {
     std::string bytes;
@@ -30,6 +35,7 @@ struct Events final:IEventList {
         return kResultOk;
     }
 };
+#ifndef __APPLE__
 static std::wstring editorTitle;
 static BOOL CALLBACK findWindow(HWND h,LPARAM) {
     wchar_t cls[120]{},title[240]{};
@@ -40,11 +46,19 @@ static BOOL CALLBACK findWindow(HWND h,LPARAM) {
     }
     return TRUE;
 }
+#endif
 int main(int argc,char** argv) {
     CHECK(argc>=2);
+#ifdef __APPLE__
+    auto dll=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);
+    if(!dll)std::cerr<<dlerror()<<std::endl;
+    CHECK(dll);
+    auto get=(IPluginFactory*(*)())dlsym(dll,"GetPluginFactory");
+#else
     auto dll=LoadLibraryA(argv[1]);
     CHECK(dll);
     auto get=(IPluginFactory*(*)())GetProcAddress(dll,"GetPluginFactory");
+#endif
     CHECK(get);
     auto factory=get();
     IPluginFactory2* f=nullptr;
@@ -144,6 +158,21 @@ int main(int argc,char** argv) {
     CHECK(!local.publish("4 120 1 0 loop 1 0 1\n{\"breakAudio\":\"1:"+wave+"\",\"sync\":true}"));
     std::cout<<"PASS break phase, tempo, seek and silent bars"<<std::endl;
     if(argc==3) {
+#ifdef __APPLE__
+        @autoreleasepool {
+            [NSApplication sharedApplication];
+            NSView* parent=[[NSView alloc] initWithFrame:NSMakeRect(0,0,1100,740)];
+            auto view=control->createView("editor");CHECK(view);
+            CHECK(view->attached((__bridge void*)parent,"NSView")==0);
+            ViewRect rect{0,0,960,640};
+            CHECK(view->onSize(&rect)==0);
+            NSDate* until=[NSDate dateWithTimeIntervalSinceNow:25];
+            while ([until timeIntervalSinceNow]>0 && ![parent.subviews.firstObject.identifier isEqualToString:@"BeatBuddyRestored"])
+                [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+            CHECK([parent.subviews.firstObject.identifier isEqualToString:@"BeatBuddyRestored"]);
+            view->removed();view->release();
+        }
+#else
         auto parent=CreateWindowW(L"STATIC",L"Beat Buddy test",WS_OVERLAPPEDWINDOW,0,0,1140,840,nullptr,nullptr,nullptr,nullptr);
         CHECK(parent);
         auto view=control->createView("editor");CHECK(view);
@@ -161,10 +190,14 @@ int main(int argc,char** argv) {
         std::wcout<<L"Editor status: "<<editorTitle<<std::endl;
         view->removed();view->release();DestroyWindow(parent);
         CHECK(editorTitle==L"Beat Buddy restored");
+#endif
         std::cout<<"PASS embedded editor startup, resize and state delivery"<<std::endl;
     }
     audio->setProcessing(false);c->setActive(false);
     control->release();audio->release();c->terminate();c->release();
-    f->release();factory->release();FreeLibrary(dll);
+    f->release();factory->release();
+#ifndef __APPLE__
+    FreeLibrary(dll);
+#endif
     return 0;
 }

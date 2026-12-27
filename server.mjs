@@ -691,6 +691,11 @@ server.listen(port, '127.0.0.1', () => {
   console.log(`Beat Buddy is running at ${appUrl}`);
   console.log('This local window must stay open while you use the app. Press Ctrl+C to stop.');
 
+  if (process.platform === 'darwin' && !process.argv.includes('--no-browser') && !process.argv.includes('--instrument')) {
+    const opener = spawn('/usr/bin/open', [appUrl], { stdio: 'ignore' });
+    opener.on('error', () => console.log('Open the link above in your browser.'));
+    opener.unref();
+  }
   if (!process.argv.includes('--no-browser') && process.platform === 'win32') {
     const opener = spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${appUrl}"`], {
       detached: true,

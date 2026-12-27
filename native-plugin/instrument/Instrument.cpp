@@ -1,4 +1,15 @@
 #include "Engine.h"
+#ifdef __APPLE__
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
+#define EXPORT extern "C" __attribute__((visibility("default")))
+EXPORT bool bundleEntry(CFBundleRef) { return true; }
+EXPORT bool bundleExit() { return true; }
+constexpr size_t limit = 8 * 1024 * 1024;
+#else
 #include "Shared.h"
 #include <objbase.h>
 
@@ -10,6 +21,7 @@ BOOL WINAPI DllMain(HMODULE h,DWORD reason,LPVOID) {
 #define EXPORT extern "C" __declspec(dllexport)
 EXPORT bool InitDll() { return true; }
 EXPORT bool ExitDll() { return true; }
+#endif
 #define REFCOUNT std::atomic<uint32> refs{1}; \
     uint32 PLUGIN_API addRef() override {return ++refs;} \
     uint32 PLUGIN_API release() override {auto n=--refs;if(!n) delete this;return n;}
@@ -19,8 +31,13 @@ public:
     REFCOUNT
     Engine engine;
     std::string snapshot;
+#ifdef __APPLE__
+    bool editorAttached=false;
+    unsigned long version=0;
+#else
     Shared* shared=nullptr;
     LONG version=0;
+#endif
     IComponentHandler* handler=nullptr;
     ~Instrument() { setComponentHandler(nullptr); }
     tresult PLUGIN_API queryInterface(const TUID id,void** out) override {
@@ -33,6 +50,7 @@ public:
         addRef();return kResultOk;
     }
     void poll() {
+#ifndef __APPLE__
         if(!shared) return;
         LONG command=InterlockedExchange(&shared->audition,0);
         if(command) engine.audition=command>0;
@@ -40,7 +58,11 @@ public:
         InterlockedExchange(&shared->running,engine.running.load());
         InterlockedExchange(&shared->beat100,engine.beat.load());
         std::string text;
-        if(shared->read(text,version) && engine.publish(text)) {
+        if(shared->read(text,version)) acceptScore(std::move(text));
+#endif
+    }
+    void acceptScore(std::string text) {
+        if(text.size()<=limit && engine.publish(text)) {
             snapshot=std::move(text);
             IComponentHandler2* h=nullptr;
             if(handler && handler->queryInterface(IComponentHandler2_iid,(void**)&h)==kResultOk && h) {
@@ -86,7 +108,11 @@ public:
         if(header[1] && (stream->read(state.data(),header[1],&n)!=kResultOk || n!=int32(header[1])))return kResultFalse;
         if(!engine.publish(state)) return kResultFalse;
         snapshot=std::move(state);
+#ifdef __APPLE__
+        ++version;
+#else
         if(shared) shared->put(snapshot,version);
+#endif
         return kResultOk;
     }
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement*,int32 ni,SpeakerArrangement* outputs,int32 no) override{
@@ -130,6 +156,9 @@ public:
     IPlugView* PLUGIN_API createView(FIDString name) override;
 };
 
+#ifdef __APPLE__
+#include "MacEditor.h"
+#else
 class View final: public IPlugView {
     Instrument* owner;
     ViewRect size{0,0,1100,740};
@@ -236,6 +265,7 @@ public:
     tresult PLUGIN_API onWheel(float) override{return kResultFalse;}
 };
 
+#endif
 IPlugView* Instrument::createView(FIDString name) {
     return name && !strcmp(name,"editor")?new View(this):nullptr;
 }

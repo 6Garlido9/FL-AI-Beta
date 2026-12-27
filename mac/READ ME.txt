@@ -1,0 +1,29 @@
+Beat Buddy 1.1.0 for macOS • Garlido
+
+THIS IS IN BETA AND VERY LIKELY BROKEN
+
+Use a new session or a copy of your project. Requires macOS 13 or later and
+Node.js 22 or newer. Install the official macOS package from https://nodejs.org/.
+The VST3 looks for Node at /usr/local/bin/node or /opt/homebrew/bin/node.
+
+Standalone
+Keep the extracted folder together. Double-click Start Beat Buddy.command.
+If Terminal does not open, you can start the app from the extracted folder
+in Terminal with "node Studio/server.mjs". Keep Terminal open. If the browser
+does not open, use the local link printed there. Press Control+C to stop.
+
+FL Studio
+Quit your DAW. In Finder press Command+Shift+G and enter
+~/Library/Audio/Plug-Ins/VST3/
+Create the VST3 folder if needed. Copy the complete BeatBuddy.vst3 there.
+Reopen FL Studio, choose Options > Manage plugins > Find installed plugins,
+and load Beat Buddy as an instrument. Use Export MIDI instead of drag-out.
+This package contains a VST3, not an Audio Unit.
+
+The plug-in is ad hoc signed, without Apple notarization. macOS may block it.
+Use the standalone version if the plug-in cannot load. Keep system protection on.
+
+First beat
+Select Jungle, press Make a beat and use Preview. Bring your own samples
+under Drum kit & breaks. Save projects before closing the studio. The ZIP
+includes no third-party sample packs or API keys. AI services are optional.
