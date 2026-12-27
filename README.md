@@ -1,10 +1,26 @@
 # Beat Buddy 1.1.0
 
-A Windows VST3 instrument and standalone beat maker by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
+A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
 [Download Beat Buddy 1.1.0 for Windows x64](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.0/Beat-Buddy-v1.1.0.zip)
 
-## Start here
+[Download the macOS beta for Apple silicon and Intel](https://github.com/6Garlido9/FL-AI/releases/download/v1.1.0/Beat-Buddy-v1.1.0-macOS-beta.zip)
+
+## Mac beta
+
+> **THIS IS IN BETA AND VERY LIKELY BROKEN**
+>
+> Start with an empty session or a copy of your project. Save your work before closing the studio.
+
+Requires macOS 13 or later and [Node.js 22 or newer](https://nodejs.org/). Download the official macOS installer for your Mac and extract the entire **macOS beta ZIP** linked above. The plug-in looks for Node at `/usr/local/bin/node` or `/opt/homebrew/bin/node`.
+
+- **Standalone** — double-click `Start Beat Buddy.command` and leave Terminal open. If needed, open Terminal in the extracted folder and run `node Studio/server.mjs`. Open the local link printed there if your browser doesn't open automatically. Press Control+C to stop.
+- **FL Studio** — quit FL Studio. In Finder press Command+Shift+G, enter `~/Library/Audio/Plug-Ins/VST3/` and copy the entire `BeatBuddy.vst3` bundle there. Create the VST3 folder if needed. Reopen FL Studio, choose **Options → Manage plugins → Find installed plugins**, and add **Beat Buddy** as an instrument.
+- **Compatibility** — the Mac package includes a universal VST3 and a browser-based studio. Use **Export MIDI** for file transfer. There is no Audio Unit build. The VST3 is ad hoc signed and has not been notarized by Apple. If macOS blocks it, use the standalone command in Terminal.
+
+To rebuild from source on a Mac with Xcode command line tools, run `bash mac/build.sh "$HOME/Downloads"`. The main repository's prebuilt bundle is for Windows. Mac users should use the dedicated release asset above.
+
+## Windows setup
 
 1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default location. Extract the entire ZIP.
 2. **Standalone** — double-click `start.cmd`. Keep the command window open during your session. Press Ctrl+C there to stop the local server.

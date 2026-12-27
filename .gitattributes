@@ -9,3 +9,5 @@
 *.dll binary
 *.vst3 binary
 BeatBuddy.vst3/Contents/Resources/*-LICENSE.txt -text -whitespace
+*.command text eol=lf
+*.sh text eol=lf
