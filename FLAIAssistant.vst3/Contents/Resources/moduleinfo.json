@@ -1,0 +1,43 @@
+{
+  "Name": "FLAIAssistant",
+  "Version": "0.3.1",
+  "Factory Info": {
+    "Vendor": "Beat Buddy",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "3A914C217B824F50AB1C28E263D90841",
+      "Category": "Audio Module Class",
+      "Name": "FL//AI Producer Companion",
+      "Vendor": "Beat Buddy",
+      "Version": "0.3.1",
+      "SDKVersion": "VST 3.8.1",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 1,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "92DA63B8155344F5B6728A1940CE57A3",
+      "Category": "Component Controller Class",
+      "Name": "FL//AI Producer Companion Controller",
+      "Vendor": "Beat Buddy",
+      "Version": "0.3.1",
+      "SDKVersion": "VST 3.8.1",
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
