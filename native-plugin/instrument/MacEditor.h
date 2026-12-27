@@ -103,7 +103,7 @@
     else reply([url hasPrefix:origin] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 - (void)webView:(WKWebView*)view navigationAction:(WKNavigationAction*)action didBecomeDownload:(WKDownload*)download { download.delegate=self; }
-- (void)download:(WKDownload*)download decideDestinationUsingResponse:(NSURLResponse*)response suggestedFilename:(NSString*)file decisionHandler:(void (^)(NSURL*))reply {
+- (void)download:(WKDownload*)download decideDestinationUsingResponse:(NSURLResponse*)response suggestedFilename:(NSString*)file completionHandler:(void (^)(NSURL*))reply {
     NSSavePanel *panel=[NSSavePanel savePanel];panel.nameFieldStringValue=file.lastPathComponent;
     reply([panel runModal]==NSModalResponseOK ? panel.URL : nil);
 }

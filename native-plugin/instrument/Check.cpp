@@ -1,9 +1,11 @@
+#ifdef __APPLE__
+#import <Cocoa/Cocoa.h>
+#endif
 // Standalone VST3 smoke host. No DAW, project files or system installation required.
 #include "Engine.h"
 #include <iostream>
 #ifdef __APPLE__
 #include <dlfcn.h>
-#import <Cocoa/Cocoa.h>
 #else
 #include <objbase.h>
 #endif

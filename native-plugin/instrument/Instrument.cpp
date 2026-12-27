@@ -1,7 +1,9 @@
-#include "Engine.h"
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#endif
+#include "Engine.h"
+#ifdef __APPLE__
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <unistd.h>
