@@ -31,3 +31,25 @@ out="${1:-$work}"
 mkdir -p "$out"
 ditto -c -k --keepParent --norsrc "$root" "$out/$name.zip"
 shasum -a 256 "$out/$name.zip"
+
+# Current-user installation matches the original manual VST3 location.
+payload="$work/payload"
+plugins="Library/Audio/Plug-Ins/VST3"
+mkdir -p "$payload/$plugins" "$payload/Applications" "$work/resources"
+ditto "$bundle" "$payload/$plugins/BeatBuddy.vst3"
+launcher="$payload/Applications/Beat Buddy.command"
+sed 's|^cd .*|cd "$(dirname "$0")/../Library/Audio/Plug-Ins/VST3/BeatBuddy.vst3/Contents/Resources/Studio"|' "$root/Start Beat Buddy.command" > "$launcher"
+chmod 755 "$launcher"
+cp mac/welcome.html "$work/resources/"
+version=$(node -p "require('./package.json').version")
+pkg="$out/Beat-Buddy-v$version-macOS-beta.pkg"
+pkgbuild --root "$payload" --install-location / --identifier com.garlido.beatbuddy.studio \
+  --version "$version" "$work/studio.pkg"
+productbuild --distribution mac/installer.xml --resources "$work/resources" --package-path "$work" "$pkg"
+pkgutil --expand-full "$pkg" "$work/expanded"
+payloads=("$work"/expanded/*/Payload)
+installed="${payloads[0]}"
+codesign --verify --strict "$installed/$plugins/BeatBuddy.vst3"
+node mac/check.mjs "$installed/Applications" "Beat Buddy.command"
+"$work/check" "$installed/$plugins/BeatBuddy.vst3/Contents/MacOS/BeatBuddy" --editor
+shasum -a 256 "$pkg"

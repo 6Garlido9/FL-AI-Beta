@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Beat Buddy — Mac beta</title>
+  <welcome file="welcome.html"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <allowed-os-versions><os-version min="13.0"/></allowed-os-versions>
+  <choices-outline><line choice="studio"/></choices-outline>
+  <choice id="studio" title="Beat Buddy" visible="false">
+    <pkg-ref id="com.garlido.beatbuddy.studio"/>
+  </choice>
+  <pkg-ref id="com.garlido.beatbuddy.studio">studio.pkg</pkg-ref>
+</installer-gui-script>

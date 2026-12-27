@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 
-const child = spawn(resolve(process.argv[2], 'Start Beat Buddy.command'), ['--no-browser'], {stdio:['ignore','pipe','inherit']});
+const child = spawn(resolve(process.argv[2], process.argv[3] || 'Start Beat Buddy.command'), ['--no-browser'], {stdio:['ignore','pipe','inherit']});
 const lines = createInterface({ input:child.stdout });
 try {
   const signal = AbortSignal.timeout(15000);
