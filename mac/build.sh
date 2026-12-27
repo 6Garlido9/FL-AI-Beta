@@ -20,7 +20,8 @@ cp mac/Info.plist "$bundle/Contents/"
 plutil -lint "$bundle/Contents/Info.plist"
 flags=(-std=c++17 -mmacosx-version-min=13.0 -O2 -fobjc-arc -I"$work/sdk" -framework Cocoa -framework WebKit -x objective-c++)
 clang++ "${flags[@]}" -arch arm64 -arch x86_64 -bundle -fvisibility=hidden native-plugin/instrument/Instrument.cpp -o "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
+lipo -archs "$bin"
 codesign --force --sign - "$bundle"
 codesign --verify --strict --verbose "$bundle"
 clang++ "${flags[@]}" native-plugin/instrument/Check.cpp -o "$work/check"

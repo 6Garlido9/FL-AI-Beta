@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [mac-beta]
+concurrency:
+  group: mac-beta-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
