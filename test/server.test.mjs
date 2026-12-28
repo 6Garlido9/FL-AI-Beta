@@ -55,6 +55,7 @@ test('the plug-in URL and browser assets load with the expected content types', 
     ['/app.js', 'text/javascript'], ['/music-core.mjs', 'text/javascript'], ['/audio-engine.mjs', 'text/javascript'],
     ['/breaks.mjs', 'text/javascript'], ['/sleeve.css', 'text/css'], ['/kits.mjs', 'text/javascript'], ['/pack-ui.mjs', 'text/javascript'],
     ['/workshops.mjs', 'text/javascript'], ['/providers.mjs', 'text/javascript'], ['/editor.mjs', 'text/javascript'],
+    ['/essentials.json','application/json'],['/library.mjs','text/javascript'],['/sampler.mjs','text/javascript'],['/tones.mjs','text/javascript'],
     ['/song.mjs', 'text/javascript'], ['/wav.mjs', 'text/javascript'], ['/host.mjs', 'text/javascript']
   ]) {
     const response = await fetch(origin + path);
@@ -170,4 +171,13 @@ test('only same-origin Studio sessions submit JSON objects and HTML stays privat
   assert.equal((await post('chat','[]')).status,400);
   assert.equal((await post('chat','null')).status,400);
   assert.equal((await post('chat','{}',{'content-type':'application/json; charset=utf-8'})).status,400);
+});
+
+test('only approved pack names are accepted and local lookups leave the credit budget alone',async()=>{
+  const usage=async()=> (await (await post('budget','{}')).json()).used;
+  const before=await usage();
+  assert.equal((await post('sounds',JSON.stringify({name:'invalid',download:true}))).status,400);
+  const result=await post('sounds',JSON.stringify({name:'Organic'}));
+  assert.deepEqual(await result.json(),{installed:false});
+  assert.equal(await usage(),before);
 });

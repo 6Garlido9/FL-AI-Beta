@@ -19,7 +19,7 @@ try {
   const url = await started;
   const html = await (await fetch(url,{signal})).text();
   assert.ok(html.includes('THIS IS IN BETA AND VERY LIKELY BROKEN'));
-  for (const asset of ['app.js','breaks.mjs','sleeve.css']) assert.equal((await fetch(url+asset,{signal})).status,200);
+  for (const asset of ['app.js','breaks.mjs','sleeve.css','tones.mjs','library.mjs','sampler.mjs','essentials.json']) assert.equal((await fetch(url+asset,{signal})).status,200);
   console.log('PASS Mac standalone launcher, beta warning and Studio assets');
 } finally {
   lines.close();

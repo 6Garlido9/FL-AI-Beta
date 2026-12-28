@@ -4,6 +4,7 @@ import { join } from 'node:path';
 const root = process.argv[2];
 if (!root) throw new Error('Provide a new output directory.');
 mkdirSync(root);
+cpSync('THIRD-PARTY-NOTICES.txt',join(root,'THIRD-PARTY-NOTICES.txt'));
 for (const name of ['Start Beat Buddy.command', 'READ ME.txt']) cpSync(join('mac',name), join(root,name));
 const studio = join(root, 'Studio');
 mkdirSync(studio);

@@ -1,6 +1,14 @@
 Third-party component notice
 
-Beat Buddy v1.2.0 uses Steinberg VST3 pluginterfaces and the Microsoft WebView2 loader. The VST3, WebView2 and LLVM license texts are in BeatBuddy.vst3/Contents/Resources. Node.js and the Edge WebView2 Runtime are installed separately.
+Beat Buddy v1.5.0 uses Steinberg VST3 pluginterfaces and the Microsoft WebView2 loader. The VST3, WebView2 and LLVM license texts are in BeatBuddy.vst3/Contents/Resources. Node.js and the Edge WebView2 Runtime are installed separately.
+
+Recorded instruments
+
+VS Chamber Orchestra Community Edition (CC0 1.0)
+Recorded by Sam Gossner and Simon Dalzell. Sample cutting by Elan Hickler / Soundemote.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+https://creativecommons.org/publicdomain/zero/1.0/
+Selected individual notes and percussion hits were trimmed, downmixed, resampled, levelled, looped or faded and mapped for Beat Buddy. The Organic pack uses the same source.
 
 Steinberg interface license
 

@@ -1,3 +1,4 @@
+import { cleanSound } from './tones.mjs';
 import { sectionsFor, songLengths } from './song.mjs';
 
 const keySemitones = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -237,6 +238,7 @@ export function sanitiseProject(value) {
   const bpm = Math.min(240, Math.max(40, Math.round(Number(arrangement.bpm) || 120)));
   const tracks = arrangement.tracks.filter(track => supportedRoles.has(track.role)).slice(0, 6).map(track => ({
     role: track.role,
+    ...(track.sound && { sound: cleanSound(track.sound,track.role) }),
     name: String(track.name || roleNames[track.role]).slice(0, 50),
     ...(track.mix ? { mix: trackMix(track.mix) } : {}),
     notes: (Array.isArray(track.notes) ? track.notes : []).slice(0, song ? 8192 : maxTrackNotes).flatMap(note => {

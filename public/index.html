@@ -14,7 +14,7 @@
     <header class="topbar">
       <div class="wordmark"><span aria-hidden="true">✹</span> Beat Buddy <small>by Garlido</small></div>
       <div class="topbar-right">
-        <span class="privacy-pill"><span class="privacy-dot"></span>v1.2.0</span>
+        <span class="privacy-pill"><span class="privacy-dot"></span>v1.5.0</span>
         <button class="text-button" type="button" id="ai-settings">AI settings</button>
       </div>
     </header>
@@ -224,6 +224,42 @@
           <div id="status" class="status-card" role="status"><span class="status-spark">✹</span><span>Press Make a beat, then Preview to hear it.</span></div>
           <div id="break-banner" hidden></div>
           <div id="summary" class="summary-text">Try Jungle for fast, chopped drums. Add your own sounds under Drum kit &amp; breaks.</div>
+          <details id="library">
+            <summary>Sound library <small id="sound-count">Presets, samples &amp; packs</small></summary>
+            <div class="sound-body">
+              <label>Track<select id="sound-track"></select></label>
+              <label>Find a sound<input type="search" id="sound-find" placeholder="Try Reese or tines"></label>
+              <label class="wide-row">Instrument<select id="sound-list"></select></label>
+              <div class="wide-row sound-buttons">
+                <button type="button" id="audition">▶ Hear sound</button>
+                <button type="button" id="sound-apply">Use on track</button>
+                <button type="button" id="sound-auto">Genre default</button>
+              </div>
+              <output class="wide-row" id="sound-status" aria-live="polite">Make a beat or start a blank project to assign a sound.</output>
+              <details class="wide-row">
+                <summary>Shape this track</summary>
+                <div id="tone-controls"></div>
+              </details>
+              <details class="wide-row">
+                <summary>Add your own instrument</summary>
+                <p>Choose a pitched WAV, an uncompressed SF2, an SFZ with its WAVs, or a .bbpack.json pack. For drum hits use Drum kit &amp; breaks.</p>
+                <label>WAV root note (C4 = 60)<input id="root-key" value="C4" maxlength="5"></label>
+                <input type="file" id="sound-file" hidden multiple accept=".wav,.sf2,.sfz,.json">
+                <input type="file" id="sound-folder" hidden multiple webkitdirectory>
+                <div class="sound-buttons"><button type="button" data-pick="sound-file">Choose files</button><button type="button" data-pick="sound-folder">SFZ folder</button></div>
+                <p>One velocity layer, up to 32 regions. Long notes are shortened to fit. Save your project to keep the selected sound. Source files stay local.</p>
+              </details>
+              <details class="wide-row" id="extras">
+                <summary>Get more sounds</summary>
+                <p>Downloads from GitHub are saved on this computer. No AI credits needed.</p>
+                <div id="sound-packs"></div>
+              </details>
+            </div>
+          </details>
+          <dialog id="sf-choice"><form method="dialog">
+            <label>SoundFont instrument<select id="sf-voices"></select></label>
+            <button value="cancel">Cancel</button><button value="add">Add sound</button>
+          </form></dialog>
           <div id="song-builder" hidden>
             <div class="song-tools">
               <strong>Song builder</strong>
@@ -447,7 +483,7 @@
         </div>
       </section>
 
-      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.2.0 · Garlido</span></footer>
+      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.5.0 · Garlido</span></footer>
     </main>
   </div>
 </body>

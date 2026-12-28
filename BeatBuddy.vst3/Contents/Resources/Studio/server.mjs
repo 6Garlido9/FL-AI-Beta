@@ -1,9 +1,10 @@
 import { makeBudget, BudgetError } from './budget.mjs';
 import { requestPlan } from './public/providers.mjs';
-import { randomBytes } from 'node:crypto';
+import { homedir } from 'node:os';
+import { randomBytes, createHash } from 'node:crypto';
 import { connection, complete, listModels, testConnection } from './ai-client.mjs';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -26,6 +27,7 @@ const stockPlugins = [
 ];
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -596,6 +598,7 @@ async function chatWithProducer(body) {
 async function serveStatic(request, response, pathname) {
   const allowedFiles = new Map([
     ['/', 'index.html'],
+    ['/essentials.json','essentials.json'],
     ['/index.html', 'index.html'],
     ['/styles.css', 'styles.css'],
     ['/app.js', 'app.js'],
@@ -609,6 +612,7 @@ async function serveStatic(request, response, pathname) {
     ['/editor.mjs', 'editor.mjs'],
     ['/song.mjs', 'song.mjs'],
     ['/wav.mjs', 'wav.mjs'],
+    ...['tones','sampler','library'].map(name=>['/'+name+'.mjs',name+'.mjs']),
     ['/host.mjs', 'host.mjs'],
     ['/music-core.mjs', 'music-core.mjs']
   ]);
@@ -639,6 +643,47 @@ async function serveStatic(request, response, pathname) {
   }
 }
 
+// User-triggered downloads are restricted to these immutable, hash-pinned assets.
+const packHashes={
+  "Breakbeat": "d9b0f454bbdaba062127ac84f6967292cb28eeb5dd4182746457dc7e4fca09c6",
+  "Underground": "ea193d760f7fd63491418e4f0d41d30fa1b1cc1adaa8ead00d95ce36d7b3713b",
+  "After-Hours": "ec29b0eeed4f2bb76deaeaf313fe94e4911bcb4514d373821fac773b21705fe5",
+  "Dreamscape": "7bc527bc249e7e420c2e6e13c41725e1a3a927e269857541de73bb8a424c3c4a",
+  "Organic": "87147cd46975244f630b4d6d241d9949c896477ac81b58e3f4c27c2c487bd4c0"
+};
+const packFolder=join(homedir(),'.beat-buddy','sounds');
+async function soundPack({name,download}){
+  if(typeof name!=='string'||!Object.hasOwn(packHashes,name))throw Error('Choose a listed pack.');
+  const file='Beat-Buddy-v1.5.0-'+name+'.bbpack.json';
+  const path=join(packFolder,file);
+  let bytes;
+  try {bytes=await readFile(path);}catch(error){if(error.code!=='ENOENT')throw Error('Cannot read the local sound library.');}
+  const valid=data=>data && createHash('sha256').update(data).digest('hex')===packHashes[name];
+  if(!valid(bytes)){
+    if(download!==true)return {installed:false};
+    const url='https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.5.0/'+file;
+    const signal=AbortSignal.timeout(45000);
+    let response=await fetch(url,{signal,redirect:'manual'});
+    if(response.status===302){
+      const target=new URL(response.headers.get('location'));
+      if(target.origin!=='https://release-assets.githubusercontent.com')throw Error('Unexpected download destination.');
+      response=await fetch(target,{signal,redirect:'error'});
+    }
+    if(!response.ok)throw Error('Download unavailable. Import the .bbpack.json file from the GitHub release instead.');
+    const chunks=[];
+    let size=0;
+    for await(const part of response.body){
+      if((size+=part.length)>6000000)throw Error('Sound pack too large.');
+      chunks.push(part);
+    }
+    bytes=Buffer.concat(chunks);
+    if(!valid(bytes))throw Error('Sound pack verification failed.');
+    await mkdir(packFolder,{recursive:true});
+    await writeFile(path,bytes,{flag:'wx',mode:0o600}).catch(e=>{if(e.code!=='EEXIST')throw e;});
+  }
+  return {installed:true,pack:JSON.parse(bytes)};
+}
+
 const server = createServer({
   headersTimeout: 10000, requestTimeout: 30000, keepAliveTimeout: 5000,
   maxHeaderSize: 16384, connectionsCheckingInterval: 5000
@@ -666,7 +711,7 @@ const server = createServer({
     sendJson(response, 400, { error: 'Invalid local request.' });
     return;
   }
-  const assistantRoutes = ['/api/budget', '/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
+  const assistantRoutes = ['/api/sounds', '/api/budget', '/api/generate', '/api/coach', '/api/ideas', '/api/learn', '/api/lyrics', '/api/plugin', '/api/chat', '/api/models', '/api/test'];
   if (request.method === 'POST' && assistantRoutes.includes(url.pathname)) {
     if (!allowedOrigins.has(request.headers.origin) || request.headers.origin !== 'http://' + host) {
       sendJson(response, 403, { error: 'Request origin was rejected.' });
@@ -695,6 +740,10 @@ const server = createServer({
     try {
       const body = await readJsonBody(request);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected a JSON object.');
+      if (url.pathname === '/api/sounds') {
+        sendJson(response,200,await soundPack(body));
+        return;
+      }
       if (url.pathname === '/api/budget') {
         const usage = Object.hasOwn(body, 'limit') ? budget.setLimit(body.limit) : budget.status();
         sendJson(response, 200, usage);

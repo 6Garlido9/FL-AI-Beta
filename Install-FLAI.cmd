@@ -13,6 +13,7 @@ if not exist "%SOURCE%\Contents\x86_64-win\BeatBuddy.vst3" (
 if not exist "%SOURCE%\Contents\x86_64-win\BeatBuddyEditor.exe" goto incomplete
 if not exist "%SOURCE%\Contents\x86_64-win\WebView2Loader.dll" goto incomplete
 if not exist "%SOURCE%\Contents\Resources\Studio\public\host.mjs" goto incomplete
+for %%F in (tones.mjs sampler.mjs library.mjs essentials.json) do if not exist "%SOURCE%\Contents\Resources\Studio\public\%%F" goto incomplete
 if not exist "%SOURCE%\Contents\Resources\Studio\budget.mjs" goto incomplete
 if not exist "%SOURCE%\Contents\Resources\Studio\public\pack-ui.mjs" goto incomplete
 if not exist "%SOURCE%\Contents\Resources\Studio\public\breaks.mjs" goto incomplete
@@ -36,7 +37,7 @@ if errorlevel 8 (
     exit /b 1
 )
 
-echo Beat Buddy v1.2.0 instrument installed.
+echo Beat Buddy v1.5.0 instrument installed.
 echo Restart FL Studio, then scan installed plug-ins in the Plugin Manager.
 echo Add Beat Buddy from the Channel Rack. No start.cmd required.
 pause

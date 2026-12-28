@@ -25,6 +25,8 @@ try {
     if ($LASTEXITCODE) {throw 'Test host build failed'}
     & "$root\BeatBuddyCheck.exe" "$bin\BeatBuddy.vst3"
     if ($LASTEXITCODE) {throw "Test host failed ($LASTEXITCODE)"}
+    & node "$project\tools\check-tones.mjs" "$root\BeatBuddyCheck.exe" "$bin\BeatBuddy.vst3"
+    if ($LASTEXITCODE) {throw 'Sound bank test failed'}
 } finally {
     Pop-Location
 }

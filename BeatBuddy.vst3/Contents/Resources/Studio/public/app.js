@@ -1,3 +1,4 @@
+import { initLibrary } from './library.mjs';
 import { guessBars, prepareBreak, restoreBreak, followBreak, addBreakLane } from './breaks.mjs';
 import { initPacks } from './pack-ui.mjs';
 import { ideaKey, shapeIdea, practice, lyricText } from './workshops.mjs';
@@ -244,7 +245,12 @@ function createOfflineSketch(reroll = false) {
   }
   request.seed = reroll ? '' : byId('seed').value;
   try {
+    const previous = project;
     project = makeOfflineSketch(request, project, [...locks]);
+    if (reroll && previous) for (const track of project.tracks) {
+      const sound = previous.tracks.find(t=>t.role===track.role)?.sound;
+      if (sound) track.sound = sound;
+    }
     if (activeBreak && !locks.size && request.trackTypes.includes('drums')) followBreak(project, activeBreak);
   } catch (error) {
     setStatus(error.message, 'error');
@@ -285,6 +291,7 @@ async function generateArrangement() {
     const result = await requestAiModule('/api/generate', request);
     locks.clear();
     project = result.arrangement;
+    if (Object.hasOwn(styles,byId("genre").value)) project.genre=byId("genre").value;
     activeBreak = null;
     renderProject(project);
     const count = project.tracks.reduce((sum, track) => sum + track.notes.length, 0);
@@ -1235,7 +1242,7 @@ function renderProject(value, editing = false) {
   if (activeBreak && !value.tracks.some(t => t.role === 'drums')) activeBreak = null;
   updateBreakLabel();
   if (!editing) stopPreview();
-  if (!editing) renderBuilder();
+  if (!editing) { library.sync(value); renderBuilder(); }
   byId('reroll').disabled = !value.genre || !!value.sections;
   ui.title.textContent = value.title || 'Untitled idea';
   ui.summary.textContent = value.summary || 'Arrangement generated. Make it yours in the Piano Roll.';
@@ -1602,7 +1609,7 @@ function exportMidi() {
 function saveProject() {
   if (!project) return;
   const safeTitle = project.title.replace(/[^a-z0-9 _-]/gi, '').trim().replace(/\s+/g, '-') || 'Beat-Buddy-project';
-  const data = { app: 'Beat Buddy', formatVersion: 5, routes: trackRoutes(project, routes, !!activeBreak), breakAudio: activeBreak?.text, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
+  const data = { app: 'Beat Buddy', formatVersion: 6, routes: trackRoutes(project, routes, !!activeBreak), breakAudio: activeBreak?.text, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${safeTitle}.beatbuddy.json`);
   setStatus('Project saved without your API key.', 'ready');
 }
@@ -1717,6 +1724,14 @@ byId('toggle-key').addEventListener('click', event => {
 window.addEventListener('beforeunload', stopPreview);
 
 const host = new URLSearchParams(location.search).get('instrument') === '1' && window.chrome?.webview;
+const library = initLibrary({
+  context:getAudioContext, post:studioPost, route:i=>routes[i],
+  hasKit:()=>!!packs.kit, hasBreak:()=>!!activeBreak,
+  update(index){
+    if(host)host.postMessage(hostSnapshot(project,pattern,byId('host-sync').checked,packs.kit,activeBreak?.text,routes));
+    refreshChannel(index);
+  }
+});
 let hostTransport = 0;
 let restoring = false;
 function sendToHost() {

@@ -12,8 +12,9 @@ export function makeMaster(ctx) {
 
 export function makeSource(ctx, project, part, samples) {
   const frames = Math.ceil(project.bars * 4 * (ctx.sampleRate * 60 / project.bpm));
-  const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
-  renderPreview({ ...project, tracks: [part] }, ctx.sampleRate, samples, buffer.getChannelData(0));
+  const stereo = part.sound && !(samples?.breakLoop && part.role==='drums');
+  const buffer = ctx.createBuffer(stereo?2:1, frames, ctx.sampleRate);
+  renderPreview({ ...project, tracks: [part] }, ctx.sampleRate, samples, buffer.getChannelData(0), stereo ? buffer.getChannelData(1) : null);
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   return source;

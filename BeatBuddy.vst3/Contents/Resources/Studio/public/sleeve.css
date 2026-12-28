@@ -141,3 +141,24 @@ button:focus-visible,summary:focus-visible,.panel :is(input,select,textarea):foc
 #sounds select,#sounds button{border:1px solid #d5cbb7;border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;padding:5px 9px;height:32px}
 #sounds button:disabled{opacity:.55}
 #guest-status{color:#ffce5b}
+#library {color:var(--ink);background:#f9edce;border:1px solid #172e313b;border-radius:12px;margin:12px 0;overflow:hidden;text-align:left}
+#library summary {cursor:pointer;padding:11px 14px;font-weight:bold}
+#library>summary {background:#ffce5b;font:bold 17px Georgia}
+#sound-count {font:12px 'Trebuchet MS',sans-serif;float:right;line-height:20px}
+.sound-body,#tone-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+.sound-body label,#sf-choice label {display:grid;gap:4px;font-size:13px;font-weight:bold}
+.wide-row {grid-column:1/-1;min-width:0}
+#library details {border-top:1px solid #172e3138}
+#library details summary {padding-left:0}
+#library select,#library input:not([type=range]),#sf-choice select {min-width:0;width:100%;height:34px;background:var(--paper);color:var(--ink);border:1px solid #172e3159;border-radius:6px;padding:4px 7px;font:14px 'Trebuchet MS',sans-serif}
+#library input[type=range]{width:100%;accent-color:var(--print);cursor:pointer}
+#library p,#sound-status {font-size:13px;overflow-wrap:anywhere;margin:3px 0;color:var(--ink)}
+.sound-buttons,#sound-packs {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#library button,#sf-choice button {border-radius:8px;border:0;background:var(--ink);color:var(--paper);padding:8px 11px;font-weight:bold;cursor:pointer}
+#library button:disabled {opacity:.55;cursor:default}
+#library #sound-apply {background:var(--print)}
+#tone-controls {padding:2px 0 12px}
+#sf-choice {background:var(--paper);color:var(--ink);border-radius:12px;width:min(380px,94vw)}
+#sf-choice button {margin:10px 6px 0 0}
+#library [hidden]{display:none}
+@media(max-width:550px){#sound-count{display:none}.sound-body>label{grid-column:1/-1}}

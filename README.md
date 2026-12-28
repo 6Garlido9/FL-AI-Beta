@@ -1,12 +1,26 @@
-# Beat Buddy 1.2.0
+# Beat Buddy 1.5.0
 
 A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Windows x64 setup](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/Beat-Buddy-v1.2.0-Windows-Setup.exe) · [Mac beta installer](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/Beat-Buddy-v1.2.0-macOS-beta.pkg) · [Installer checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/SHA256SUMS-v1.2.0.txt)
+[Windows x64 setup](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.5.0/Beat-Buddy-v1.5.0-Windows-Setup.exe) · [Mac beta installer](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.5.0/Beat-Buddy-v1.5.0-macOS-beta.pkg) · [Installer checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.5.0/SHA256SUMS-v1.5.0.txt)
 
-Download only the installer for your system. Close your DAW before installing. After setup, you can delete the EXE or PKG. Keep your own projects, samples and any files you saved inside an older download folder. Both installers are unsigned, so your system may warn you or block them. [Manual ZIP downloads](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.2.0) are still available.
+Download only the installer for your system. Close your DAW before installing. After setup, you can delete the EXE or PKG. Keep your own projects, samples and any files you saved inside an older download folder. Both installers are unsigned, so your system may warn you or block them. [Manual ZIP downloads](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.5.0) are still available.
 
-## Play other instruments in 1.2.0
+## Sound library in 1.5.0
+
+1. Make a beat or open a blank pattern. Open **Sound library**, select the track, then search or browse. **Hear sound** auditions the instrument. **Use on track** assigns it. **Genre default** restores the suggested sound.
+2. Open **Shape this track** for attack, release, brightness, warmth, detune, drive, glide, room, delay and stereo width. Drums hide the melodic envelope and glide controls. Custom hits override matching pads, and a synced break owns the drums until removed.
+3. Save your Beat Buddy project or DAW session. Presets, controls and assigned samples travel with the project. Internal Preview, WAV and native playback use the same source samples. Mixing, effects tails and dynamics can differ. The VST3 snapshot is limited to 8 MiB including patterns, kits and breaks. If you hit the limit, save a JSON copy and reduce the sample load before closing the DAW.
+
+**Included offline** — 22 synthesized voices, nine electronic drum kits and three recorded instruments (upright piano, pizzicato strings and a concert percussion kit). Try Jungle for hammer keys, a mist pad and Reese bass, or Trap for FM bell and 808. The guitars and textures are synthesized.
+
+**Optional packs** — open **Sound library → Get more sounds**. Each download adds five sounds. Breakbeat, Underground, After-Hours and Dreamscape are preset collections. Organic includes recorded harp, flute, violin section, trumpet and cello section. Downloads are checked against SHA-256 hashes and stored under your home folder in `.beat-buddy/sounds`. No AI key or provider request is involved. If GitHub is unavailable in Studio, download the corresponding `.bbpack.json` from the [release](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.5.0) and choose it under **Add your own instrument**.
+
+**Imports** — select a pitched WAV and set its original note (C4 is MIDI 60). For uncompressed SF2, choose an instrument from the bank. For SFZ, select the definition and its WAVs together or choose the folder. Referenced WAVs need distinct file names. This compact sampler reads one velocity layer, up to 32 key regions and simple sustain loops. It does not interpret full SF2 preset effects, SFZ scripts or round robins. Samples are mixed to mono at 22.05 kHz and shortened to fit a bank (about 20 seconds total, at most six seconds per region). Imported sounds are available for this session. Assign and save them before closing.
+
+The recorded material comes from [VSCO Community Edition](https://github.com/sgossner/VSCO-2-CE) under CC0. See the [credits](THIRD-PARTY-NOTICES.txt).
+
+## Play other instruments
 
 Open **Beat Buddy VST3 → Instruments** after generating a beat. Each track can use Beat Buddy, one of 16 MIDI channels, or the shared hosted instrument. Use **Native loop** or the DAW transport with **Play with host** enabled. The browser preview, standalone Studio and WAV export use the internal sounds. Record or render in your DAW to include external audio. A synced WAV break stays on its audio lane.
 
@@ -37,7 +51,7 @@ Save your DAW project first. Choose **Load VST3** and select a trusted, installe
 - **AI settings → Clear key & chat** clears the key field and current conversation, including unsent chat text. Pending replies are discarded. Previously sent requests may still be processed by the provider. Revealed keys hide after ten seconds or when Studio loses focus.
 - AI requests use a same-origin check and a marker generated each time the local server starts. If you restart the server, save your work and reopen the Studio page. This is a browser safeguard, not authentication against other programs on your computer.
 - Project imports are limited to 16 MiB and kit imports to 4 MiB. Use standard PCM or floating-point WAVs up to 24 MiB. If an older sample no longer imports, convert it to a 16-bit PCM WAV.
-- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/SHA256SUMS-v1.2.0.txt) for installers and ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.2.0.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.2.0-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
+- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.5.0/SHA256SUMS-v1.5.0.txt) for installers, ZIPs and packs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.5.0.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.5.0-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
 
 ## Mac beta
 
@@ -59,7 +73,7 @@ To rebuild from source on a Mac with Xcode command line tools, run `bash mac/bui
 ## Windows setup
 
 1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default Program Files folder. The editor also needs Microsoft Edge WebView2 Runtime.
-2. Run **Beat-Buddy-v1.2.0-Windows-Setup.exe**. Approve installation into the shared VST3 folder. The installed instrument and standalone shortcut share one copy of Studio inside `C:\Program Files\Common Files\VST3\BeatBuddy.vst3`.
+2. Run **Beat-Buddy-v1.5.0-Windows-Setup.exe**. Approve installation into the shared VST3 folder. The installed instrument and standalone shortcut share one copy of Studio inside `C:\Program Files\Common Files\VST3\BeatBuddy.vst3`.
 3. In FL Studio choose **Options → Manage plugins → Find installed plugins** and add **Beat Buddy** from the Channel Rack. For standalone use, open **Beat Buddy** in the Start menu and leave the console open. Press Ctrl+C to stop.
 4. Choose **Jungle** and press **Make a beat**. Press **Preview** to listen. If **Play with host** is on, set FL Studio to 165 BPM for this example.
 
@@ -96,6 +110,8 @@ Use a 0.5–24 second WAV under 24 MiB. Loops are stored as mono 32 kHz PCM16. P
 Online features are optional. Open **AI settings**, choose a provider, enter its key if required and select a text model. OpenRouter generation needs Structured Outputs support. Test Connection checks basic chat only. Requests may incur provider charges. Use only a trusted custom endpoint. Your selected provider receives your prompt and relevant settings. Chat includes up to two previous exchanges and the new message within 4,000 characters. Credentials, chat and lyric drafts are excluded from project saves. Copy or save lyrics before closing the session.
 
 ## Development
+
+To regenerate the factory samples, run `python tools/prepare-banks.py` from the source directory with NumPy installed and a local copy of the pinned VSCO archive as its argument. Then run `node tools/build-packs.mjs build/organic.json <empty-output-folder>`. Recheck the hashes in `server.mjs` before publishing changed assets.
 
 To package Windows, build the VST3 first, then run `installer/build.ps1 -Compiler <path-to-ISCC.exe> -Checker <path-to-BeatBuddyCheck.exe> -Destination <existing-output-folder>` with Inno Setup 6.7.4. The script tests installation in a temporary directory, including launching Studio and uninstalling. The Mac build produces both the ZIP and the per-user PKG.
 

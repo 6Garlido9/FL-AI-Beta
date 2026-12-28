@@ -174,6 +174,17 @@ int main(int argc,char** argv) {
     }
     context.tempo=137;
     std::cout<<"PASS MIDI output timing, seek, stop, hosted VST3 stereo audio and fallback"<<std::endl;
+    Engine bank;
+    bank.setup(48000);
+    std::string sample="4 120 1 1 0 1 60 72 1 0 banks 1 0 0 .002 .2 0 0 0 .1 .1 .1 1 0 127 60 1 AEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEA=\n{}";
+    CHECK(bank.publish(sample));
+    bank.run(data,doubles);
+    CHECK(!bus.silenceFlags && dl[200]>.25 && dr[200]>.25);
+    CHECK(!bank.publish("4 120 1 1 0 1 60 72 1 0 banks 1 0 0 .002 .2 0 0 0 .1 .1 .1 1 0 127 60 100 ####\n{}"));
+    CHECK(bank.publish(score));
+    bank.run(data,doubles);
+    CHECK(std::isfinite(dr[100]));
+    std::cout<<"PASS PCM bank, sustained playback, invalid zone rejection and legacy recall"<<std::endl;
     Engine local;
     local.setup(48000);
     CHECK(local.publish(score));
@@ -206,7 +217,16 @@ int main(int argc,char** argv) {
     CHECK(dl[0]>.3);
     CHECK(!local.publish("4 120 1 0 loop 1 0 1\n{\"breakAudio\":\"1:"+wave+"\",\"sync\":true}"));
     std::cout<<"PASS break phase, tempo, seek and silent bars"<<std::endl;
-    if(argc==3) {
+    if(argc==3 && !strcmp(argv[2],"--bank")){
+        std::string header,json;
+        CHECK(std::getline(std::cin,header)&&std::getline(std::cin,json));
+        CHECK(bank.publish(header+"\n"+json));
+        context.projectTimeMusic=0;
+        bank.run(data,doubles);
+        CHECK(!bus.silenceFlags);
+        for(int i=0;i<512;i++)CHECK(std::isfinite(dl[i])&&std::isfinite(dr[i]));
+        std::cout<<"PASS Studio to native five-track sample and synth bank"<<std::endl;
+    }else if(argc==3) {
 #ifdef __APPLE__
         @autoreleasepool {
             [NSApplication sharedApplication];

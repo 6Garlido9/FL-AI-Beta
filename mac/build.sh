@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
-name=Beat-Buddy-v1.2.0-macOS-beta
+name=Beat-Buddy-v1.5.0-macOS-beta
 root="$work/$name"
 mkdir -p "$work/sdk"
 sdk=4f547e8e102b47de4a8b8aaf343c73b700786372
@@ -16,6 +16,7 @@ bin="$bundle/Contents/MacOS/BeatBuddy"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp -R "$root/Studio" "$bundle/Contents/Resources/"
 cp "$work/sdk/pluginterfaces/LICENSE.txt" "$bundle/Contents/Resources/VST3-LICENSE.txt"
+cp THIRD-PARTY-NOTICES.txt "$bundle/Contents/Resources/"
 cp mac/Info.plist "$bundle/Contents/"
 plutil -lint "$bundle/Contents/Info.plist"
 flags=(-std=c++17 -mmacosx-version-min=13.0 -O2 -fobjc-arc -I"$work/sdk" -framework Cocoa -framework WebKit -x objective-c++)
@@ -25,6 +26,7 @@ lipo -archs "$bin"
 codesign --force --sign - "$bundle"
 codesign --verify --strict --verbose "$bundle"
 clang++ "${flags[@]}" native-plugin/instrument/Check.cpp -o "$work/check"
+node tools/check-tones.mjs "$work/check" "$bin"
 "$work/check" "$bin" --editor
 node mac/check.mjs "$root"
 out="${1:-$work}"

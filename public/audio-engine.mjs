@@ -1,3 +1,4 @@
+import { RATE, encodePCM, params, synthBank, shape, playTone, ambience } from './tones.mjs';
 import { mixBreak } from './breaks.mjs';
 // Render one-shots once per kit, then mix at sample offsets for stable timing.
 const tau = Math.PI * 2;
@@ -79,7 +80,26 @@ function instrument(role, pitch, seconds, genre, rate) {
   return data;
 }
 
-export function renderPreview(project, rate, samples = {}, destination) {
+const kitsPCM=new Map();
+const slots=['kick','snare','clap','hat','open','tom'];
+export function soundBank(s) {
+  if(s.id==='sample')return shape(s,s.zones);
+  if(!Object.hasOwn(kits,s.id))return shape(s,synthBank(s.id));
+  if(!kitsPCM.has(s.id)){
+    kitsPCM.set(s.id,slots.map((slot,i)=>{
+      const data=drumSample(slot,s.id,RATE);
+      for(let j=0;j<data.length;j++){
+        const t=j/RATE;
+        if(i===0)data[j]+=.16*sin(tau*(kits[s.id][0]*2*t+.45*(1-exp(-t*190))))*exp(-18*t);
+        if(i===1)data[j]+=.2*sin(tau*kits[s.id][2]*1.18*t)*exp(-25*t);
+        if(i===3||i===4)data[j]+=.07*sin(tau*5123*t)*sin(tau*3217*t)*exp(-t*(i===3?40:8));
+      }
+      return {lo:i,hi:i,root:60,loop:0,pcm:encodePCM(data)};
+    }));
+  }
+  return shape(s,kitsPCM.get(s.id));
+}
+export function renderPreview(project, rate, samples = {}, destination, stereo) {
   const beat = rate * 60 / project.bpm;
   const mix = destination ?? new Float32Array(Math.ceil(project.bars * 4 * beat));
   const cache = new Map();
@@ -91,10 +111,19 @@ export function renderPreview(project, rate, samples = {}, destination) {
     }
     const notes = [...track.notes].sort((a, b) => a.startBeat - b.startBeat);
     let nextHat = mix.length;
+    const bank=track.sound && soundBank(track.sound);
+    const controls=bank && params(track.sound);
+    const dry=bank && project.tracks.length>1 ? new Float32Array(mix.length) : mix;
     for (let n = notes.length - 1; n >= 0; n--) {
       const note = notes[n];
       const start = Math.round(note.startBeat * beat);
       const slot = drums && drumSlot(note.pitch);
+      if(bank && !samples[slot]){
+        const zone=drums?bank[slots.indexOf(slot)]:bank.find(z=>note.pitch>=z.lo && note.pitch<=z.hi);
+        playTone(dry,rate,start,slot==='open'?nextHat:mix.length,zone,controls,note,note.durationBeats*60/project.bpm,notes[n-1]?.pitch??note.pitch,drums);
+        if(slot==='open'||slot==='hat')nextHat=start;
+        continue;
+      }
       const id = slot || [track.role, note.pitch, note.durationBeats].join('/');
       let source = cache.get(id);
       if (!source) {
@@ -108,10 +137,15 @@ export function renderPreview(project, rate, samples = {}, destination) {
       const count = Math.min(source.length, end - start);
       const level = note.velocity / 112;
       for (let j = 0; j < count; j++) {
-        mix[start + j] += source[j] * level * Math.min(1, (count - j) / 96);
+        dry[start + j] += source[j] * level * Math.min(1, (count - j) / 96);
       }
+    }
+    if(bank){
+      ambience(dry,rate,controls,stereo);
+      if(dry!==mix)for(let i=0;i<dry.length;i++)mix[i]+=dry[i];
     }
   }
   for (let i = 0; i < mix.length; i++) mix[i] = .94 * tanh(1.3 * mix[i]);
+  if(stereo)for(let i=0;i<mix.length;i++)stereo[i]=.94*tanh(1.3*stereo[i]);
   return mix;
 }

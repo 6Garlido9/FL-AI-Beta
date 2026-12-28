@@ -1,3 +1,5 @@
+import { soundBank } from './audio-engine.mjs';
+import { params } from './tones.mjs';
 import { activeBars } from './breaks.mjs';
 import { buildMidi, sanitiseProject } from './music-core.mjs';
 import { mixerLevels } from './editor.mjs';
@@ -17,7 +19,7 @@ export function hostSnapshot(project, pattern, sync, kit = '', breakAudio = '', 
   const arrangement = sanitiseProject(project);
   const levels = mixerLevels(arrangement.tracks);
   const outputs = trackRoutes(arrangement, routes, !!breakAudio);
-  const rows = [];
+  const rows = [], banks = [];
   let routing = '';
   arrangement.tracks.forEach((part, i) => {
     const { gain, pan } = levels[i];
@@ -25,15 +27,20 @@ export function hostSnapshot(project, pattern, sync, kit = '', breakAudio = '', 
       routing = ['loop', gain, pan, activeBars(part.notes, arrangement.bars)].join(' ');
       return;
     }
+    if(part.sound){
+      const zones=soundBank(part.sound);
+      banks.push([i,part.role==='drums'?1:0,...params(part.sound),zones.length,
+        ...zones.flatMap(z=>[z.lo,z.hi,z.root,z.loop,z.pcm])].join(' '));
+    }
     if (!gain) return;
     const kind = { chords: 1, pad: 1, bass: 2, drums: 3 }[part.role] ?? 0;
     for (const n of part.notes) {
-      rows.push([n.startBeat, n.durationBeats, n.pitch, kind + outputs[i] * 4, +(n.velocity * gain / 112).toFixed(5), pan].join(' '));
+      rows.push([n.startBeat, n.durationBeats, n.pitch, kind + outputs[i] * 4 + (part.sound ? (i+1)*72 : 0), +(n.velocity * gain / 112).toFixed(5), pan].join(' '));
     }
   });
   const state = JSON.stringify({ ...(routing && { breakAudio }), ...(kit && { kit }), arrangement, sync, ...(outputs.some(Boolean) && { routes: outputs }), ...(pattern && { pattern: sanitiseProject(pattern) }) });
   const header = [arrangement.bars, arrangement.bpm, Number(sync), rows.length].join(' ');
-  const snapshot = header + ' ' + rows.join(' ') + (routing ? ' ' + routing : '') + '\n' + state;
+  const snapshot = header + ' ' + rows.join(' ') + (routing ? ' ' + routing : '') + (banks.length ? ' banks ' + banks.length + ' ' + banks.join(' ') : '') + '\n' + state;
   if (new TextEncoder().encode(snapshot).length > 8 * 1024 * 1024) {
     throw new Error('Project exceeds the plug-in state limit. Save the project as JSON.');
   }
