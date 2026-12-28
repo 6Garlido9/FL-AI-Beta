@@ -7,6 +7,7 @@ constexpr size_t limit = 8 * 1024 * 1024;
 // Only the two UI threads exchange snapshots. Audio never accesses this mapping.
 struct Shared {
     volatile LONG busy, version, tempo100, beat100, running, audition;
+    volatile LONG guestCommand, guestStatus;
     DWORD length;
     char data[limit];
     bool put(const std::string& value, LONG& seen) {

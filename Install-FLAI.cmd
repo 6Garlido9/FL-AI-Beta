@@ -36,7 +36,7 @@ if errorlevel 8 (
     exit /b 1
 )
 
-echo Beat Buddy v1.1.2 instrument installed.
+echo Beat Buddy v1.2.0 instrument installed.
 echo Restart FL Studio, then scan installed plug-ins in the Plugin Manager.
 echo Add Beat Buddy from the Channel Rack. No start.cmd required.
 pause

@@ -1,10 +1,29 @@
-# Beat Buddy 1.1.2
+# Beat Buddy 1.2.0
 
 A VST3 instrument and standalone beat maker for Windows and macOS by [Garlido](https://garlido.com/). Make a beat offline, bring your own drums, and take a loop into FL Studio. No account or API key is needed for the beat maker.
 
-[Windows x64 setup](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-Windows-Setup.exe) · [Mac beta installer](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/Beat-Buddy-v1.1.2-macOS-beta.pkg) · [Installer checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/SHA256SUMS-Installers-v1.1.2.txt)
+[Windows x64 setup](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/Beat-Buddy-v1.2.0-Windows-Setup.exe) · [Mac beta installer](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/Beat-Buddy-v1.2.0-macOS-beta.pkg) · [Installer checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/SHA256SUMS-v1.2.0.txt)
 
-Download only the installer for your system. Close your DAW before installing. After setup, you can delete the EXE or PKG. Keep your own projects, samples and any files you saved inside an older download folder. Both installers are unsigned, so your system may warn you or block them. [Manual ZIP downloads](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.1.2) are still available.
+Download only the installer for your system. Close your DAW before installing. After setup, you can delete the EXE or PKG. Keep your own projects, samples and any files you saved inside an older download folder. Both installers are unsigned, so your system may warn you or block them. [Manual ZIP downloads](https://github.com/6Garlido9/FL-AI-Beta/releases/tag/v1.2.0) are still available.
+
+## Play other instruments in 1.2.0
+
+Open **Beat Buddy VST3 → Instruments** after generating a beat. Each track can use Beat Buddy, one of 16 MIDI channels, or the shared hosted instrument. Use **Native loop** or the DAW transport with **Play with host** enabled. The browser preview, standalone Studio and WAV export use the internal sounds. Record or render in your DAW to include external audio. A synced WAV break stays on its audio lane.
+
+### FL Studio stock instruments
+
+1. Load [Patcher](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/plugins/Patcher.htm) as an instrument. Add Beat Buddy and a stock instrument such as FLEX. Choose a preset in FLEX.
+2. Connect Beat Buddy’s green event output to FLEX’s event input. Connect each instrument’s audio to **To FL Studio**. If the event port is hidden, check the plugin’s output menu and wrapper MIDI settings. Avoid a feedback connection.
+3. Choose **MIDI 1** for the melody and press **Native loop**. The melody should now play through FLEX. MIDI tracks silence the corresponding built-in part. If the host does not expose VST3 note output, drag the track’s MIDI to the destination piano roll or export MIDI instead.
+4. To split multiple channels, try [VFX Color Mapper](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual-de/html/plugins/VFX%20Color%20Mapper.htm) between the output and your instruments. Check the note colors and drum pad mappings in FL. Stock instruments remain in FL Studio. These routing steps have not been verified in a live FL Studio session.
+
+### Host a VST3 instrument (experimental)
+
+Save your DAW project first. Choose **Load VST3** and select a trusted, installed instrument. On Windows, for a bundle open **Contents → x86_64-win** and select the inner .vst3 file. On Mac select the .vst3 bundle. Choose **Hosted VST3** for the desired track. Use **Open editor** to select a sound when the plugin provides a compatible interface.
+
+- One instrument per Beat Buddy instance. The host targets a single stereo output, no audio inputs, note events and 32-bit processing. Multi-output instruments, shells, advanced controller features, dynamic resizing and latency compensation are unsupported. Compatibility varies.
+- Guest plugins execute inside your DAW and can crash it. Only load plugins from trusted sources. Beat Buddy saves track destinations but does not embed guest binaries or presets. Save your preset in the guest and reload the plugin and sound after reopening the project. An empty hosted slot plays built-in sounds.
+- Use the destination instrument for panning and final levels. Track volume affects note velocity. No external plugin licenses or sounds are included.
 
 ## AI usage controls
 
@@ -18,7 +37,7 @@ Download only the installer for your system. Close your DAW before installing. A
 - **AI settings → Clear key & chat** clears the key field and current conversation, including unsent chat text. Pending replies are discarded. Previously sent requests may still be processed by the provider. Revealed keys hide after ten seconds or when Studio loses focus.
 - AI requests use a same-origin check and a marker generated each time the local server starts. If you restart the server, save your work and reopen the Studio page. This is a browser safeguard, not authentication against other programs on your computer.
 - Project imports are limited to 16 MiB and kit imports to 4 MiB. Use standard PCM or floating-point WAVs up to 24 MiB. If an older sample no longer imports, convert it to a 16-bit PCM WAV.
-- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.1.2/SHA256SUMS-v1.1.2.txt) for the two release ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.1.2.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.1.2-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
+- Download the [SHA-256 checksums](https://github.com/6Garlido9/FL-AI-Beta/releases/download/v1.2.0/SHA256SUMS-v1.2.0.txt) for installers and ZIPs. Compare the output of `Get-FileHash .\Beat-Buddy-v1.2.0.zip` in PowerShell or `shasum -a 256 Beat-Buddy-v1.2.0-macOS-beta.zip` in Terminal with the corresponding entry before installing. Checksums help detect changed downloads. They do not replace trusted publisher signing.
 
 ## Mac beta
 
@@ -40,7 +59,7 @@ To rebuild from source on a Mac with Xcode command line tools, run `bash mac/bui
 ## Windows setup
 
 1. Install [64-bit Node.js 22 or newer](https://nodejs.org/) in its default Program Files folder. The editor also needs Microsoft Edge WebView2 Runtime.
-2. Run **Beat-Buddy-v1.1.2-Windows-Setup.exe**. Approve installation into the shared VST3 folder. The installed instrument and standalone shortcut share one copy of Studio inside `C:\Program Files\Common Files\VST3\BeatBuddy.vst3`.
+2. Run **Beat-Buddy-v1.2.0-Windows-Setup.exe**. Approve installation into the shared VST3 folder. The installed instrument and standalone shortcut share one copy of Studio inside `C:\Program Files\Common Files\VST3\BeatBuddy.vst3`.
 3. In FL Studio choose **Options → Manage plugins → Find installed plugins** and add **Beat Buddy** from the Channel Rack. For standalone use, open **Beat Buddy** in the Start menu and leave the console open. Press Ctrl+C to stop.
 4. Choose **Jungle** and press **Make a beat**. Press **Preview** to listen. If **Play with host** is on, set FL Studio to 165 BPM for this example.
 

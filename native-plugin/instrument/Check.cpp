@@ -9,6 +9,7 @@
 #else
 #include <objbase.h>
 #endif
+#include "Guest.h"
 #define CHECK(condition) do { if(!(condition)){std::cerr<<"Failed line "<<__LINE__<<": "<<#condition<<std::endl;return 1;} } while(0)
 struct Stream final:IBStream {
     std::string bytes;
@@ -127,6 +128,52 @@ int main(int argc,char** argv) {
     c->setActive(true);audio->setProcessing(true);
     data.inputEvents=nullptr;context.state|=ProcessContext::kPlaying;
     CHECK(audio->process(data)==0 && !bus.silenceFlags && std::isfinite(dr[95]));
+    CHECK(c->getBusCount(kEvent,kOutput)==1);
+    auto output=std::make_unique<BlockEvents>();
+    data.outputEvents=output.get();
+    Engine routing;
+    routing.setup(48000);
+    context.tempo=120;context.projectTimeMusic=0;
+    CHECK(routing.publish("4 120 1 1 0.005 0.005 60 64 1 0\n{}"));
+    routing.run(data,doubles);
+    CHECK(bus.silenceFlags==3 && output->count==2);
+    auto& on=output->items[0];auto& off=output->items[1];
+    CHECK(on.type==Event::kNoteOnEvent && on.noteOn.channel==15 && on.sampleOffset==120);
+    CHECK(off.type==Event::kNoteOffEvent && off.noteOff.noteId==on.noteOn.noteId && off.sampleOffset==240);
+    output->count=0;
+    CHECK(routing.publish("4 120 1 1 0 1 60 4 1 0\n{}"));
+    routing.run(data,doubles);
+    context.projectTimeMusic=2;
+    routing.run(data,doubles);
+    CHECK(output->count==2 && off.type==Event::kNoteOffEvent && off.sampleOffset==0);
+    context.projectTimeMusic=.25;
+    routing.run(data,doubles);
+    context.state&=~ProcessContext::kPlaying;
+    routing.run(data,doubles);
+    CHECK(output->count==4 && output->items[3].type==Event::kNoteOffEvent);
+    data.outputEvents=nullptr;
+    context.state|=ProcessContext::kPlaying;
+    context.projectTimeMusic=0;
+    // Use a second instance of the compiled instrument as a deterministic
+    // stereo synth fixture. Normal selection rejects Beat Buddy itself.
+    {
+        auto rejected=std::make_unique<Guest>();
+        factory->addRef();CHECK(!rejected->connect(factory));
+        auto guest=std::make_unique<Guest>();
+        TUID fixture{};factory->addRef();CHECK(guest->connect(factory,fixture));
+        CHECK(guest->prepare(setup));
+        CHECK(routing.publish("4 120 1 1 0 1 69 68 1 0\n{}"));
+        routing.guestReady=true;
+        routing.run(data,doubles);
+        CHECK(bus.silenceFlags==3 && routing.routes.guest.count==1);
+        guest->render(data,routing.routes.guest,doubles);
+        CHECK(!bus.silenceFlags && std::abs(dl[100])>.001 && std::abs(dr[100])>.001);
+        routing.guestReady=false;
+        routing.run(data,doubles);
+        CHECK(!bus.silenceFlags);
+    }
+    context.tempo=137;
+    std::cout<<"PASS MIDI output timing, seek, stop, hosted VST3 stereo audio and fallback"<<std::endl;
     Engine local;
     local.setup(48000);
     CHECK(local.publish(score));

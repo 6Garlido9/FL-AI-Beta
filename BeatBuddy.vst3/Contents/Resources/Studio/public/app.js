@@ -4,7 +4,7 @@ import { ideaKey, shapeIdea, practice, lyricText } from './workshops.mjs';
 import { createEditor, mixerLevels } from './editor.mjs';
 import { providers, dailyLimits, requestPlan } from './providers.mjs';
 import { arrangeSong, sectionTrack } from './song.mjs';
-import { hostSnapshot, dragMessage } from './host.mjs';
+import { hostSnapshot, dragMessage, trackRoutes } from './host.mjs';
 import { makeChannel, makeMaster, makeSource, renderWav } from './wav.mjs';
 import { styles, buildMidi, makeOfflineSketch, sanitiseProject } from './music-core.mjs';
 
@@ -33,6 +33,36 @@ const ui = {
 };
 
 let project = null;
+let routes = [], routedParts = [];
+function routeKeys(value) {
+  return value.tracks.map((t,i,all) => t.role + ':' + all.slice(0,i).filter(p => p.role === t.role).length);
+}
+
+function showOutputs(value) {
+  const keys = routeKeys(value);
+  routes = trackRoutes(value, keys.map(k => routes[routedParts.indexOf(k)]), !!activeBreak);
+  routedParts = keys;
+  byId('outputs').replaceChildren(...value.tracks.map((part,i) => {
+    const label = document.createElement('label');
+    label.textContent = part.name;
+    const select = document.createElement('select');
+    select.add(new Option('Beat Buddy', '0'));
+    select.add(new Option('Hosted VST3', '17'));
+    for (let ch=1; ch<=16; ch++) select.add(new Option('MIDI ' + ch, String(ch)));
+    select.value = String(routes[i]);
+    if (activeBreak && part.role === 'drums') {
+      select.options[0].text = 'WAV break';
+      select.disabled = true;
+    }
+    select.onchange = () => {
+      routes[i] = Number(select.value);
+      sendToHost();
+      if (routes[i] === 17 && byId('guest-remove').disabled) setStatus('Load a VST3 to replace the built-in sound.');
+    };
+    label.append(select);
+    return label;
+  }));
+}
 let audioContext = null;
 let playing = null;
 let samples = {};
@@ -1309,6 +1339,7 @@ function renderProject(value, editing = false) {
   ui.stopPreview.disabled = !playing;
   if (!editing) editor.load(value);
   if (host && !editing) {
+    showOutputs(value);
     byId('drag-part').replaceChildren(new Option('All tracks','all'),
       ...value.tracks.map((t,i) => new Option(t.name, String(i))));
   }
@@ -1571,7 +1602,7 @@ function exportMidi() {
 function saveProject() {
   if (!project) return;
   const safeTitle = project.title.replace(/[^a-z0-9 _-]/gi, '').trim().replace(/\s+/g, '-') || 'Beat-Buddy-project';
-  const data = { app: 'Beat Buddy', formatVersion: 5, breakAudio: activeBreak?.text, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
+  const data = { app: 'Beat Buddy', formatVersion: 5, routes: trackRoutes(project, routes, !!activeBreak), breakAudio: activeBreak?.text, kit: packs.kit, arrangement: project, ...(pattern && { pattern }) };
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${safeTitle}.beatbuddy.json`);
   setStatus('Project saved without your API key.', 'ready');
 }
@@ -1587,6 +1618,8 @@ function loadProject(value) {
     activeBreak = loop;
     if (loop) byId('kit-panel').open = true;
     project = loaded;
+    routes = trackRoutes(loaded, value.routes, !!loop);
+    routedParts = routeKeys(loaded);
     locks.clear();
     byId('genre').value = project.genre || 'auto';
     byId('seed').value = project.seed || '';
@@ -1689,7 +1722,7 @@ let restoring = false;
 function sendToHost() {
   if (!host || restoring || !project) return;
   try {
-    host.postMessage(hostSnapshot(project, pattern, byId('host-sync').checked, packs.kit, activeBreak?.text));
+    host.postMessage(hostSnapshot(project, pattern, byId('host-sync').checked, packs.kit, activeBreak?.text, routes));
   } catch (error) {
     setStatus(error.message, 'error');
   }
@@ -1698,6 +1731,17 @@ function sendToHost() {
 if (host) {
   document.body.classList.add('instrument');
   byId('host-bar').hidden = false;
+  byId('sounds-toggle').onclick = () => {
+    const panel = byId('sounds');
+    panel.hidden = !panel.hidden;
+    byId('sounds-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  for (const action of ['guest-load','guest-edit','guest-remove']) {
+    byId(action).onclick = () => {
+      if (action === 'guest-load' && !confirm('Only load instruments you trust. A VST3 runs inside your DAW and can crash it. Save your project first. Loading a new sound replaces the current slot. Continue?')) return;
+      host.postMessage(action);
+    };
+  }
   byId('host-sync').onchange = sendToHost;
   byId('native-play').onclick = () => {
     stopPreview();
@@ -1724,8 +1768,14 @@ if (host) {
         setStatus('Could not restore the host arrangement.', 'error');
       } finally { restoring = false; }
     } else if (data.startsWith('host:')) {
-      const [tempo100, running, beat100] = data.slice(5).split(',').map(Number);
+      const [tempo100, running, beat100, guest = 0] = data.slice(5).split(',').map(Number);
       const bpm = tempo100 / 100;
+      const loaded = guest > 0 || guest === -2;
+      byId('guest-edit').disabled = byId('guest-remove').disabled = !loaded;
+      byId('guest-status').textContent = ({
+        1:'VST3 loaded · assign a track to Hosted VST3', 2:'Loaded without an editor · using current sound',
+        '-1':'Could not load. Choose a stereo VST3 instrument.', '-2':'Incompatible instrument. Previous sound kept.'
+      })[guest] || 'No VST3 loaded · hosted tracks use built-in sounds';
       hostTransport = running;
       if (running === 1 && byId('host-sync').checked && playing) stopPreview();
       byId('native-play').textContent = running === 2 ? '■ Stop loop' : '▶ Native loop';

@@ -82,7 +82,7 @@
         NSString *json=split==std::string::npos ? @"null" : [NSString stringWithUTF8String:owner->snapshot.c_str()+split+1];
         [self send:[@"restore:" stringByAppendingString:json?:@"null"]];
     }
-    [self send:[NSString stringWithFormat:@"host:%d,%d,%d",owner->engine.tempo.load(),owner->engine.running.load(),owner->engine.beat.load()]];
+    [self send:[NSString stringWithFormat:@"host:%d,%d,%d,%d",owner->engine.tempo.load(),owner->engine.running.load(),owner->engine.beat.load(),owner->slot.status]];
 }
 - (void)send:(NSString*)message {
     [web callAsyncJavaScript:@"window.bbReceive(message)" arguments:@{@"message":message} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
@@ -93,6 +93,9 @@
     NSString *s=message.body;
     if([s isEqualToString:@"ready"]) { ready=YES;seen=owner->version-1; }
     else if([s isEqualToString:@"restored"]) self.container.identifier=@"BeatBuddyRestored";
+    else if([s isEqualToString:@"guest-load"]) owner->slot.command(1);
+    else if([s isEqualToString:@"guest-edit"]) owner->slot.command(2);
+    else if([s isEqualToString:@"guest-remove"]) owner->slot.command(3);
     else if([s isEqualToString:@"listen"]) owner->engine.audition=1;
     else if([s isEqualToString:@"stop"]) owner->engine.audition=0;
     else if([s hasPrefix:@"state:"] && s.length<=limit+6) owner->acceptScore([s substringFromIndex:6].UTF8String);
@@ -118,6 +121,7 @@
     reply([alert runModal]==NSAlertFirstButtonReturn);
 }
 - (void)stop {
+    if(owner && owner->slot.guest)owner->slot.guest->hide();
     [timer invalidate];timer=nil;
     [web.configuration.userContentController removeScriptMessageHandlerForName:@"beatBuddy"];
     web.navigationDelegate=nil;web.UIDelegate=nil;[web stopLoading];

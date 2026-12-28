@@ -1,5 +1,5 @@
 #pragma once
-#include "vst.h"
+#include "Routes.h"
 #include <sstream>
 #include <memory>
 #include <array>
@@ -141,10 +141,21 @@ class Engine {
         return .31*env*std::sin(p+1.25*std::sin(p*2.01)*std::exp(-12*t))*std::exp(-1.6*t);
     }
 public:
+    Routes routes;
+    bool flush=false, guestReady=false;
+    void sequence(const Note& n,double bpm,int offset,double elapsed=0){
+        int dest=n.kind/4;
+        if(dest && (dest!=17 || guestReady))
+            routes.note(dest,n.pitch,n.level,n.length-elapsed,offset);
+        else {
+            auto local=n;local.kind%=4;
+            start(local,n.length*60/bpm,false,-1,elapsed*60/bpm);
+        }
+    }
     std::atomic<int> tempo{0}, beat{0}, running{0}, audition{0};
     ~Engine() { delete current; delete pending.load(); delete retired.load(); delete overflow.load(); }
     void setup(double sampleRate) { rate = sampleRate; reset(); }
-    void reset() { for (auto& v : voices) v.active=false; wasRunning=false; running=0; audition=0; expected=-100; }
+    void reset() { flush=true; for (auto& v : voices) v.active=false; wasRunning=false; running=0; audition=0; expected=-100; }
     bool publish(const std::string& state) {
         auto score = std::make_unique<Score>();
         if (!state.empty()) {
@@ -159,7 +170,7 @@ public:
                 Note n{};
                 if (!(input>>n.start>>n.length>>n.pitch>>n.kind>>n.level>>n.pan) ||
                     !(n.start>=0 && n.start<score->bars*4 && n.length>0 && n.length<=8 &&
-                    n.pitch>=0 && n.pitch<128 && n.kind>=0 && n.kind<=3 &&
+                    n.pitch>=0 && n.pitch<128 && n.kind>=0 && n.kind<=71 &&
                     n.level>=0 && n.level<=2 && std::abs(n.pan)<=1)) return false;
                 score->notes.push_back(n);
             }
@@ -207,7 +218,8 @@ public:
         running=listen?2:int(play);
         bool sync=listen || (play && current->enabled && pos>=0);
         bool seek=changed || sync!=wasRunning || std::abs(pos-expected)>inc*2;
-        if (seek) clearSequence();
+        routes.begin(data.outputEvents);
+        if (seek || flush) {clearSequence();routes.expire(0,true);flush=false;}
         wasRunning=sync; expected=pos+data.numSamples*inc;
         auto& notes=current->notes;
         auto it=std::lower_bound(notes.begin(),notes.end(),local-1e-8,[](auto& n,double t){return n.start<t;});
@@ -216,8 +228,8 @@ public:
             while(prev!=notes.begin()) {
                 auto& n=*--prev;
                 if (local-n.start>8) break;
-                if (n.kind!=3 && n.start+n.length>local)
-                    start(n,n.length*60/bpm,false,-1,(local-n.start)*60/bpm);
+                if (n.kind%4!=3 && n.start+n.length>local)
+                    sequence(n,bpm,0,local-n.start);
             }
         }
         int eventIndex=0, events=data.inputEvents ? data.inputEvents->getEventCount() : 0;
@@ -225,6 +237,7 @@ public:
         auto nextEvent=[&]{return eventIndex<events && data.inputEvents->getEvent(eventIndex++,event)==kResultOk;};
         bool have=nextEvent(), audible=false;
         for(int i=0;i<data.numSamples;++i) {
+            routes.expire(i);
             while(have && event.sampleOffset<=i) { midi(event); have=nextEvent(); }
             double l=0,r=0;
             if (sync) {
@@ -236,10 +249,11 @@ public:
                     l=x*current->loopLeft; r=x*current->loopRight;
                 }
                 while(it!=notes.end() && it->start<local+inc-1e-8) {
-                    start(*it,it->length*60/bpm); ++it;
+                    sequence(*it,bpm,i); ++it;
                 }
+                routes.tick(inc);
                 local+=inc;
-                if (local>=loop-1e-8) { local-=loop; it=notes.begin(); }
+                if (local>=loop-1e-8) { local=std::max(0.,local-loop); it=notes.begin();if(i+1<data.numSamples)routes.expire(i+1,true);else flush=true; }
             }
             for(auto& v:voices) if(v.active) {
                 const double x=render(v);

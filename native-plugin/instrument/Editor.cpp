@@ -114,6 +114,8 @@ static void receive(ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     auto message=utf8(text);CoTaskMemFree(text);
     if(message=="ready") {ready=true;seen=0;SetWindowTextW(window,L"Beat Buddy ready");}
     else if(message=="listen"||message=="stop") InterlockedExchange(&shared->audition,message=="listen"?1:-1);
+    else if(message=="guest-load"||message=="guest-edit"||message=="guest-remove")
+        InterlockedExchange(&shared->guestCommand,message=="guest-load"?1:message=="guest-edit"?2:3);
     else if(message=="restored") SetWindowTextW(window,L"Beat Buddy restored");
     else if(message.rfind("state:",0)==0 && message.size()<=limit+6) {
         pending=message.substr(6);
@@ -219,7 +221,7 @@ static void poll() {
         std::wstring json=sep==std::string::npos ? L"null" : wide(state.substr(sep+1));
         web->PostWebMessageAsString((L"restore:"+json).c_str());
     }
-    const auto host=L"host:"+std::to_wstring(shared->tempo100)+L","+std::to_wstring(shared->running)+L","+std::to_wstring(shared->beat100);
+    const auto host=L"host:"+std::to_wstring(shared->tempo100)+L","+std::to_wstring(shared->running)+L","+std::to_wstring(shared->beat100)+L","+std::to_wstring(shared->guestStatus);
     static std::wstring previous;
     if(host!=previous){web->PostWebMessageAsString(host.c_str());previous=host;}
 }

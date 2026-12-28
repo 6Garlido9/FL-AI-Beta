@@ -14,7 +14,7 @@
     <header class="topbar">
       <div class="wordmark"><span aria-hidden="true">✹</span> Beat Buddy <small>by Garlido</small></div>
       <div class="topbar-right">
-        <span class="privacy-pill"><span class="privacy-dot"></span>v1.1.2</span>
+        <span class="privacy-pill"><span class="privacy-dot"></span>v1.2.0</span>
         <button class="text-button" type="button" id="ai-settings">AI settings</button>
       </div>
     </header>
@@ -27,7 +27,21 @@
         <label><input id="host-sync" type="checkbox" checked> Play with host</label>
         <select id="drag-part" aria-label="MIDI parts to drag"><option value="all">All tracks</option></select>
         <button id="drag-midi" class="secondary-button" disabled type="button">⠿ Drag MIDI</button>
-        <span>Custom drums follow your project. MIDI transfers notes only.</span>
+        <button id="sounds-toggle" class="secondary-button" type="button" aria-expanded="false" aria-controls="sounds">Instruments</button>
+        <section id="sounds" hidden aria-label="Instrument routing">
+          <div class="slot-tools">
+            <button type="button" id="guest-load">Load VST3…</button>
+            <button type="button" id="guest-edit" disabled>Open editor</button>
+            <button type="button" id="guest-remove" disabled>Unload</button>
+            <output id="guest-status" aria-live="polite">No VST3 loaded</output>
+          </div>
+          <div id="outputs">Make a beat or open a project to assign instruments.</div>
+          <p>Use Native loop or your DAW’s Play button. Preview and WAV export use built-in sounds. Record external sounds in your DAW.</p>
+          <details><summary>Connect FL Studio or load a sound</summary>
+            <p>In Patcher, add Beat Buddy and an instrument like FLEX. Connect Beat Buddy’s green event output to its green input. Route both audio outputs to To FL Studio. Choose MIDI 1 below the track name. For different sounds per channel, use a MIDI channel splitter such as VFX Color Mapper. Avoid routing notes back to Beat Buddy.</p>
+            <p>For a hosted sound, load a trusted stereo VST3 instrument and choose Hosted VST3 on a track. On Windows, open the .vst3 folder and choose the file in Contents / x86_64-win if needed. One slot per instance. Routes are saved. Reload the instrument and preset each session. Empty slots play built-in sounds.</p>
+          </details>
+        </section>
       </div>
 
 
@@ -433,7 +447,7 @@
         </div>
       </section>
 
-      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.1.2 · Garlido</span></footer>
+      <footer class="bottom-note"><span>Independent producer tool · Not affiliated with Image-Line or OpenAI</span><span>Beat Buddy 1.2.0 · Garlido</span></footer>
     </main>
   </div>
 </body>

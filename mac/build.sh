@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
-name=Beat-Buddy-v1.1.2-macOS-beta
+name=Beat-Buddy-v1.2.0-macOS-beta
 root="$work/$name"
 mkdir -p "$work/sdk"
 sdk=4f547e8e102b47de4a8b8aaf343c73b700786372

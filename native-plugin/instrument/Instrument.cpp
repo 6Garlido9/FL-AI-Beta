@@ -24,6 +24,7 @@ BOOL WINAPI DllMain(HMODULE h,DWORD reason,LPVOID) {
 EXPORT bool InitDll() { return true; }
 EXPORT bool ExitDll() { return true; }
 #endif
+#include "Guest.h"
 #define REFCOUNT std::atomic<uint32> refs{1}; \
     uint32 PLUGIN_API addRef() override {return ++refs;} \
     uint32 PLUGIN_API release() override {auto n=--refs;if(!n) delete this;return n;}
@@ -32,6 +33,15 @@ class Instrument final: public IComponent, public IAudioProcessor, public IEditC
 public:
     REFCOUNT
     Engine engine;
+    Slot slot;
+    template<class T> void processBlock(ProcessData& data,T** out){
+        Gate::Guard guard(slot.gate,false);
+        Guest* g=guard?slot.guest.get():nullptr;
+        if(engine.guestReady!=bool(g)||slot.changed.exchange(false))engine.flush=true;
+        engine.guestReady=g!=nullptr;
+        engine.run(data,out);
+        if(g)g->render(data,engine.routes.guest,out);
+    }
     std::string snapshot;
 #ifdef __APPLE__
     bool editorAttached=false;
@@ -77,7 +87,7 @@ public:
     tresult PLUGIN_API getControllerClassId(TUID) override {return kResultFalse;}
     tresult PLUGIN_API setIoMode(IoMode) override {return kResultOk;}
     int32 PLUGIN_API getBusCount(MediaType type,BusDirection dir) override {
-        return (type==kAudio && dir==kOutput)||(type==kEvent && dir==kInput);
+        return (type==kAudio && dir==kOutput)||type==kEvent;
     }
     tresult PLUGIN_API getBusInfo(MediaType type,BusDirection dir,int32 index,BusInfo& info) override {
         if(index || !getBusCount(type,dir)) return kInvalidArgument;
@@ -130,15 +140,15 @@ public:
     uint32 PLUGIN_API getProcessContextRequirements() override{return kNeedTempo|kNeedProjectTimeMusic|kNeedTransportState;}
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override{
         if(!(s.sampleRate>0) || canProcessSampleSize(s.symbolicSampleSize)!=kResultOk)return kResultFalse;
-        engine.setup(s.sampleRate);return kResultOk;
+        slot.configure(s);engine.setup(s.sampleRate);return kResultOk;
     }
     tresult PLUGIN_API setProcessing(TBool on) override{if(!on)engine.reset();return kResultOk;}
     tresult PLUGIN_API process(ProcessData& data) override {
         if(data.numSamples<=0 || !data.numOutputs || !data.outputs)return kResultOk;
         auto& bus=data.outputs[0];
         if(bus.numChannels!=2 || !bus.channelBuffers32 || !bus.channelBuffers32[0] || !bus.channelBuffers32[1])return kResultFalse;
-        if(data.symbolicSampleSize==kSample32)engine.run(data,bus.channelBuffers32);
-        else engine.run(data,bus.channelBuffers64);
+        if(data.symbolicSampleSize==kSample32)processBlock(data,bus.channelBuffers32);
+        else processBlock(data,bus.channelBuffers64);
         return kResultOk;
     }
     tresult PLUGIN_API setComponentState(IBStream*) override{return kNotImplemented;}
@@ -169,7 +179,11 @@ class View final: public IPlugView {
     static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
         auto self=reinterpret_cast<View*>(GetWindowLongPtrW(h,GWLP_USERDATA));
         if(self && msg==WM_TIMER) {
-            self->owner->poll();
+            auto owner=self->owner;
+            owner->poll();
+            auto command=InterlockedExchange(&owner->shared->guestCommand,0);
+            if(command)owner->slot.command(command);
+            if(owner->shared)InterlockedExchange(&owner->shared->guestStatus,owner->slot.status);
             if(self->process && WaitForSingleObject(self->process,0)==WAIT_OBJECT_0) {
                 KillTimer(h,1);
                 CreateWindowW(L"STATIC",L"Beat Buddy editor stopped. Reopen the instrument or check the installation.",
@@ -237,6 +251,7 @@ public:
         if(window)KillTimer(window,1);
         owner->poll();
         owner->engine.audition=0;
+        if(owner->slot.guest)owner->slot.guest->hide();
         if(job)CloseHandle(job);
         if(process)CloseHandle(process);
         if(window && IsWindow(window))DestroyWindow(window);
@@ -292,7 +307,7 @@ public:
     tresult PLUGIN_API getClassInfo2(int32 i,PClassInfo2* info) override {
         if(i)return kInvalidArgument;
         *info=PClassInfo2(instrumentId,PClassInfo::kManyInstances,kVstAudioEffectClass,"Beat Buddy",0,
-            "Instrument|Synth","Beat Buddy","1.1.2",kVstVersionString);
+            "Instrument|Synth","Beat Buddy","1.2.0",kVstVersionString);
         return kResultOk;
     }
     tresult PLUGIN_API createInstance(FIDString cid,FIDString iid,void** out) override {
